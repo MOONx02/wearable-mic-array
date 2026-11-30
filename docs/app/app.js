@@ -3966,19 +3966,24 @@ setInterval(() => {
   busy.ms += performance.now() - t0;
 }, 33);
 
-// Buzzes, so you can move without watching the screen: a tap when the leader or an exit is straight ahead,
-// a double buzz when you face a danger, a long one when an alarm starts.
+// Phone buzzes so you can move without watching the screen. Patterns are meant to be told apart by
+// feel alone (evac especially): exit = one long "go" pulse; danger = short-short-LONG alarm; leader =
+// a light tap; alarm start = two long pulses. Exit used to fire every frame and felt like danger.
 let buzzAt = -99, lastAlarm = -99;
 function findBuzz(found) {
   if (!S.vibrate || !found.length || !navigator.vibrate) return;
   const now = model.now, ahead = (d, deg) => Math.abs(orient(d.angle)) < deg;
   if (S.findMode === "alarm") {
-    if (now - lastAlarm > 15) navigator.vibrate([400, 150, 400]);
+    if (now - lastAlarm > 15) navigator.vibrate([450, 200, 450]);
     lastAlarm = now;
-  } else if (found.some((d) => d.kind === "danger" && ahead(d, 20))) {
-    if (now - buzzAt > 1.5) { navigator.vibrate([150, 80, 150]); buzzAt = now; }
-  } else if (found.some((d) => (d.kind === "leader" || d.kind === "exit") && ahead(d, 12))) {
-    navigator.vibrate(60);
+  } else if (found.some((d) => d.kind === "danger" && ahead(d, 25))) {
+    // urgent: two quick taps then a long hold — "danger, stop"
+    if (now - buzzAt > 1.1) { navigator.vibrate([70, 50, 70, 50, 320]); buzzAt = now; }
+  } else if (found.some((d) => d.kind === "exit" && ahead(d, 15))) {
+    // calm guidance: one solid pulse, spaced so it never chatters
+    if (now - buzzAt > 0.85) { navigator.vibrate(280); buzzAt = now; }
+  } else if (found.some((d) => d.kind === "leader" && ahead(d, 12))) {
+    if (now - buzzAt > 0.7) { navigator.vibrate(90); buzzAt = now; }
   }
 }
 
@@ -4557,9 +4562,9 @@ function setFind(on) {
   doaTest.demoArm = 0;
   if (on && cap.on) { setCC(false); asrUnload(); }
   const hints = {
-    follow: "Follow: the leader plays the Leader tone (beacon page); follow the green arrow, it buzzes when they're straight ahead",
-    alarm: "Alarm: shows which way a beeping or steady alarm is; long buzz when one starts",
-    evac: "Evacuate: phones play Exit or Danger tones (beacon page); go where the green arrow points, away from red",
+    follow: "Follow: the leader plays the Leader tone (beacon page); follow the green arrow — light tap when straight ahead",
+    alarm: "Alarm: shows which way a beeping or steady alarm is; two long buzzes when one starts",
+    evac: "Evacuate: Exit = one long “go” pulse when you face it; Danger = short-short-LONG when you face it",
     test: `DOA test: tap Ready, then on a phone open ${beaconUrl("test")} and tap TEST at each spot; mark Right or Wrong, Finish for a report`,
   };
   if (on && cal.on) setCal(false);
