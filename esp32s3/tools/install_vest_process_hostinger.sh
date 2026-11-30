@@ -35,6 +35,7 @@ cp -a "$ROOT/repo/esp32s3/tools/vest6_process.py" "$ESP/tools/"
 cp -a "$ROOT/repo/esp32s3/tools/sd_import.py" "$ESP/tools/"
 cp -a "$ROOT/repo/esp32s3/mic_camera_view.py" "$ESP/"
 cp -a "$ROOT/repo/esp32s3/mic_camera_view360.py" "$ESP/"
+cp -a "$ROOT/repo/esp32s3/mic_caption_view.py" "$ESP/"  # sd_import imports this for HOP / Whisper helpers
 # Keep upload server + review page in sync while we're here.
 if [ -f "$ROOT/repo/esp32s3/tools/take_upload_server.py" ]; then
   cp -a "$ROOT/repo/esp32s3/tools/take_upload_server.py" "$ROOT/take_upload_server.py"
