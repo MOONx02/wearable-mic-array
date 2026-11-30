@@ -13,6 +13,8 @@ retries from the byte count in the reply.
 
     {"take": "T0003", "name": "audio_00.wav", "stored": 32768}
 
+    GET /
+        a page that lists the takes. The token is typed there and is not stored on the server.
     GET /v1/takes
     GET /v1/takes/T0003
     GET /v1/takes/T0003/audio_00.wav?offset=0&n=32768
@@ -68,6 +70,219 @@ def take_dir(take: str) -> Path:
     return path
 
 
+PAGE = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uploaded takes</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d1117; color: #e6edf3;
+    font: 15px -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 6px; }
+  p.lead { color: #8b949e; margin: 0 0 18px; }
+  form, .take { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 14px; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 16px; }
+  label { display: flex; flex-direction: column; gap: 4px; color: #8b949e; font-size: 13px; flex: 1; min-width: 180px; }
+  input { background: #0d1117; color: #e6edf3; border: 1px solid #30363d; border-radius: 8px; padding: 8px 10px; font: inherit; }
+  button { background: #1f6feb; color: #fff; border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; cursor: pointer; }
+  button.quiet { background: #21262d; color: #e6edf3; border: 1px solid #30363d; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #msg { min-height: 1.3em; color: #8b949e; margin: 0 0 12px; }
+  #msg.err { color: #ff7b72; }
+  .take { margin: 0 0 10px; }
+  .take h2 { font-size: 16px; margin: 0 0 4px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .take h2 .actions { margin-left: auto; display: flex; gap: 6px; }
+  .take h2 .actions button { padding: 5px 10px; font-size: 13px; }
+  .meta { color: #8b949e; margin: 0 0 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 4px 0; }
+  td.size { text-align: right; color: #8b949e; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 12px; }
+  td.act { text-align: right; white-space: nowrap; padding-left: 12px; }
+  td.act button { padding: 4px 10px; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Uploaded takes</h1>
+  <p class="lead">Browse and download takes the vest has uploaded to this server.</p>
+  <form id="gate">
+    <label>Token <input id="token" type="password" autocomplete="current-password"></label>
+    <button type="submit">Show takes</button>
+    <button id="refresh" class="quiet" type="button">Refresh</button>
+  </form>
+  <p id="msg" role="status"></p>
+  <div id="list"></div>
+</main>
+<script>
+const tokenBox = document.getElementById("token");
+const msg = document.getElementById("msg");
+const list = document.getElementById("list");
+tokenBox.value = localStorage.getItem("vestTakesToken") || "";
+const PIECE = 1048576;
+
+function size(n) {
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + " MB";
+  return (n / 1073741824).toFixed(2) + " GB";
+}
+
+function setMsg(text, err) {
+  msg.textContent = text || "";
+  msg.classList.toggle("err", !!err);
+}
+
+async function api(path, asBlob) {
+  const res = await fetch(path, { headers: { Authorization: "Bearer " + tokenBox.value.trim() } });
+  if (res.status === 401) throw new Error("That token was refused.");
+  if (!res.ok) throw new Error("The server answered " + res.status + ".");
+  if (asBlob) return res.blob();
+  const kind = res.headers.get("content-type") || "";
+  if (kind.includes("json")) return res.json();
+  return res.arrayBuffer();
+}
+
+function infoLine(text) {
+  const info = {};
+  for (const line of text.split("\\n")) {
+    const i = line.indexOf("=");
+    if (i > 0) info[line.slice(0, i)] = line.slice(i + 1);
+  }
+  const bits = [];
+  if (info.started) bits.push(info.started.replace("T", " "));
+  if (info.mode) bits.push(info.mode);
+  if (info.duration_s) bits.push(Number(info.duration_s).toFixed(1) + " s");
+  if (info.complete !== "yes") bits.push("not finished");
+  return bits.join(" · ");
+}
+
+function saveBlob(blob, filename) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+async function downloadFile(take, name, bytes, btn) {
+  const label = btn.textContent;
+  btn.disabled = true;
+  try {
+    if (bytes <= PIECE) {
+      setMsg("Downloading " + take + "/" + name + "…");
+      const blob = await api("/v1/takes/" + take + "/" + name + "?download=1", true);
+      saveBlob(blob, take + "_" + name);
+      setMsg("Saved " + take + "_" + name + " (" + size(bytes) + ").");
+      return;
+    }
+    const chunks = [];
+    let have = 0;
+    while (have < bytes) {
+      const n = Math.min(PIECE, bytes - have);
+      setMsg("Downloading " + take + "/" + name + " · " + size(have) + "/" + size(bytes));
+      const buf = await api("/v1/takes/" + take + "/" + name + "?offset=" + have + "&n=" + n);
+      chunks.push(new Uint8Array(buf));
+      have += n;
+    }
+    saveBlob(new Blob(chunks), take + "_" + name);
+    setMsg("Saved " + take + "_" + name + " (" + size(bytes) + ").");
+  } catch (e) {
+    setMsg(e.message || "Download failed.", true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+async function downloadTake(take, files, btn) {
+  const entries = Object.entries(files || {}).filter(([n]) => n !== "receipt.txt");
+  if (!entries.length) { setMsg("Nothing to download in " + take + ".", true); return; }
+  btn.disabled = true;
+  try {
+    for (let i = 0; i < entries.length; i++) {
+      const [name, bytes] = entries[i];
+      setMsg("Downloading " + take + " (" + (i + 1) + "/" + entries.length + "): " + name);
+      const fake = { textContent: "Download", disabled: false };
+      await downloadFile(take, name, bytes, fake);
+    }
+    setMsg("Saved all files for " + take + ".");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function load() {
+  setMsg("");
+  list.replaceChildren();
+  const token = tokenBox.value.trim();
+  if (!token) { setMsg("Paste the token, then show the takes.", true); return; }
+  let listing;
+  try { listing = await api("/v1/takes"); }
+  catch (e) { setMsg(e.message || "The server did not answer.", true); return; }
+  localStorage.setItem("vestTakesToken", token);
+  const takes = (listing.takes || []).slice().reverse();
+  if (!takes.length) { setMsg("No takes on the server yet."); return; }
+  setMsg(takes.length + " take" + (takes.length === 1 ? "" : "s") + " on the server.");
+  for (const item of takes) {
+    const card = document.createElement("section");
+    card.className = "take";
+    const title = document.createElement("h2");
+    const nameEl = document.createElement("span");
+    nameEl.textContent = item.take;
+    const actions = document.createElement("span");
+    actions.className = "actions";
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "quiet";
+    allBtn.textContent = "Download all";
+    allBtn.addEventListener("click", () => downloadTake(item.take, item.files, allBtn));
+    actions.append(allBtn);
+    title.append(nameEl, actions);
+    const meta = document.createElement("p");
+    meta.className = "meta";
+    card.append(title, meta);
+    const table = document.createElement("table");
+    const files = Object.entries(item.files || {}).sort(([a], [b]) => a.localeCompare(b));
+    for (const [name, bytes] of files) {
+      const row = document.createElement("tr");
+      const a = document.createElement("td");
+      const b = document.createElement("td");
+      const c = document.createElement("td");
+      a.textContent = name;
+      b.className = "size";
+      b.textContent = size(bytes);
+      c.className = "act";
+      const dl = document.createElement("button");
+      dl.type = "button";
+      dl.className = "quiet";
+      dl.textContent = "Download";
+      dl.addEventListener("click", () => downloadFile(item.take, name, bytes, dl));
+      c.append(dl);
+      row.append(a, b, c);
+      table.append(row);
+    }
+    card.append(table);
+    list.append(card);
+    const infoSize = (item.files || {})["info.txt"];
+    if (!infoSize) continue;
+    api("/v1/takes/" + item.take + "/info.txt?offset=0&n=" + Math.min(infoSize, 8192))
+      .then((buf) => { meta.textContent = infoLine(new TextDecoder().decode(buf)); })
+      .catch(() => {});
+  }
+}
+
+document.getElementById("gate").addEventListener("submit", (e) => { e.preventDefault(); load(); });
+document.getElementById("refresh").addEventListener("click", load);
+if (tokenBox.value) load();
+</script>
+</body>
+</html>
+"""
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "vest-takes/1"
     protocol_version = "HTTP/1.1"
@@ -104,7 +319,18 @@ class Handler(BaseHTTPRequestHandler):
         return None
 
     def do_GET(self) -> None:  # noqa: N802
-        if self.path.split("?", 1)[0] == "/health":
+        path = self.path.split("?", 1)[0]
+        if path in ("/", "/index.html"):
+            body = PAGE.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if path == "/health":
             self._json(200, {"ok": True})
             return
         if not self._authorized():
@@ -147,6 +373,23 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/octet-stream")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("X-Stored", str(path.stat().st_size))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if "download" in query:
+            if not path.is_file():
+                self._json(404, {"error": "not found"})
+                return
+            data = path.read_bytes()
+            ctype = "text/plain; charset=utf-8" if name.endswith(".txt") else "application/octet-stream"
+            if name.endswith(".wav"):
+                ctype = "audio/wav"
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Disposition", f'attachment; filename="{take}_{name}"')
+            self.send_header("X-Stored", str(len(data)))
             self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(data)
