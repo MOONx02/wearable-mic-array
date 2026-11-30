@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vest Review</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --panel:#161b22; --edge:#30363d; --ink:#e6edf3; --dim:#8b949e; --acc:#1f6feb; --good:#3fb950; --warn:#e3b341; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--edge); background: var(--panel); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header a { color: #58a6ff; text-decoration: none; }
+  header label { display: flex; gap: 6px; align-items: center; color: var(--dim); }
+  header input[type=password], header input[type=text] { background: var(--bg); color: var(--ink); border: 1px solid var(--edge); border-radius: 8px; padding: 7px 10px; font: inherit; min-width: 220px; }
+  button, select { background: #21262d; color: var(--ink); border: 1px solid var(--edge); border-radius: 8px; padding: 7px 12px; font: inherit; cursor: pointer; }
+  button.primary { background: var(--acc); border-color: #58a6ff; color: #fff; }
+  button.on { background: var(--acc); border-color: #58a6ff; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  #status { color: var(--dim); flex: 1; min-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status.err { color: #ff7b72; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px 1fr 300px; gap: 0; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; } }
+  aside, section, .panel { border-right: 1px solid var(--edge); overflow: auto; background: var(--bg); }
+  .panel { border-right: 0; border-left: 1px solid var(--edge); }
+  aside h2, .panel h2, .stage h2 { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; margin: 0; padding: 10px 12px 6px; }
+  #takes { list-style: none; margin: 0; padding: 0 0 16px; }
+  #takes li { padding: 10px 12px; border-bottom: 1px solid var(--edge); cursor: pointer; }
+  #takes li:hover { background: #21262d; }
+  #takes li.active { background: #1f6feb33; border-left: 3px solid var(--acc); }
+  #takes .meta { color: var(--dim); font-size: 12px; margin-top: 2px; }
+  #takes .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: #21262d; color: var(--dim); margin-left: 6px; }
+  #takes .badge.ok { background: #23863644; color: var(--good); }
+  .stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .transport { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--edge); }
+  .transport input[type=range] { width: 90px; }
+  #clock { font-variant-numeric: tabular-nums; color: var(--dim); min-width: 90px; }
+  #timeline { width: 100%; height: 64px; display: block; background: #010409; cursor: pointer; border-bottom: 1px solid var(--edge); }
+  #caption { min-height: 3.2em; padding: 10px 14px; border-bottom: 1px solid var(--edge); color: var(--ink); line-height: 1.45; }
+  #caption .dim { color: var(--dim); }
+  #specwrap { flex: 1; min-height: 120px; overflow: auto; padding: 10px; background: #010409; }
+  #specwrap img { max-width: 100%; display: block; border-radius: 6px; }
+  #report { padding: 0 0 16px; }
+  #report .row { padding: 10px 12px; border-bottom: 1px solid var(--edge); cursor: pointer; }
+  #report .row:hover, #report .row.active { background: #1f6feb22; }
+  #report .name { font-weight: 600; }
+  #report .about { color: var(--dim); font-size: 12px; margin-top: 2px; }
+  #report .nums { margin-top: 6px; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #report .nums b { color: var(--good); font-weight: 600; }
+  #aim { padding: 8px 12px 16px; color: var(--dim); font-size: 12px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Vest Review</h1>
+  <a href="/">Browse / download</a>
+  <label>Token <input id="token" type="password" autocomplete="current-password"></label>
+  <button id="refresh" type="button">Refresh</button>
+  <button id="process" class="primary" type="button" disabled title="Runs vest6_process on the server when the process venv is installed">Process</button>
+  <span id="status" role="status">Paste the token to load takes.</span>
+</header>
+<main>
+  <aside>
+    <h2>Takes</h2>
+    <ul id="takes"></ul>
+  </aside>
+  <div class="stage">
+    <div class="transport">
+      <button id="play" type="button" disabled>Play</button>
+      <span id="clock">0:00 / 0:00</span>
+      <label title="Raise voice level for listening"><input id="auto" type="checkbox" checked> Auto vol</label>
+      <label>Boost <input id="boost" type="range" min="-12" max="18" step="1" value="0"> <span id="boostv">0 dB</span></label>
+      <label title="Cut taps and bangs down toward the voice level"><input id="taps" type="checkbox" checked> Remove taps</label>
+      <select id="version" disabled></select>
+    </div>
+    <canvas id="timeline" height="64"></canvas>
+    <div id="caption"><span class="dim">Pick a processed take to review.</span></div>
+    <div id="specwrap"><span class="dim" style="color:#8b949e;padding:8px">Spectrogram appears after Process.</span></div>
+  </div>
+  <div class="panel">
+    <h2>Noise report</h2>
+    <div id="report"></div>
+    <h2>Talker aim</h2>
+    <div id="aim" class="dim">—</div>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const tokenBox = $("token");
+const statusEl = $("status");
+tokenBox.value = localStorage.getItem("vestTakesToken") || "";
+const FS = 16000;
+const state = {
+  takes: [],
+  take: null,
+  report: null,
+  captions: [],
+  speech: [],
+  version: null,
+  audioBuf: null,
+  ctx: null,
+  source: null,
+  startedAt: 0,
+  offset: 0,
+  playing: false,
+  duration: 0,
+  gainNode: null,
+};
+
+function setStatus(text, err) {
+  statusEl.textContent = text || "";
+  statusEl.classList.toggle("err", !!err);
+}
+function fmt(t) {
+  t = Math.max(0, t || 0);
+  const m = Math.floor(t / 60), s = Math.floor(t % 60);
+  return m + ":" + String(s).padStart(2, "0");
+}
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { Authorization: "Bearer " + tokenBox.value.trim(), ...(opts.headers || {}) },
+  });
+  if (res.status === 401) throw new Error("That token was refused.");
+  if (!res.ok) {
+    let detail = "";
+    try { detail = (await res.json()).error || ""; } catch (_) {}
+    throw new Error(detail || ("The server answered " + res.status + "."));
+  }
+  const kind = res.headers.get("content-type") || "";
+  if (kind.includes("json")) return res.json();
+  if (kind.includes("text") || path.includes(".txt") || path.includes(".csv") || path.includes(".srt")) return res.text();
+  return res.arrayBuffer();
+}
+function authUrl(path) {
+  // browser <audio>/<img> can't send Bearer; use blob fetches instead
+  return path;
+}
+async function downloadBlob(path) {
+  const url = path.includes("?") ? path : path + "?download=1";
+  const res = await fetch(url, { headers: { Authorization: "Bearer " + tokenBox.value.trim() } });
+  if (res.status === 401) throw new Error("That token was refused.");
+  if (!res.ok) throw new Error("The server answered " + res.status + ".");
+  return res.arrayBuffer();
+}
+
+function processed(files) {
+  return !!(files && files["noise_report.json"] && files["voice_focus.wav"]);
+}
+
+async function loadTakes() {
+  const token = tokenBox.value.trim();
+  if (!token) { setStatus("Paste the token, then Refresh.", true); return; }
+  setStatus("Loading takes…");
+  const listing = await api("/v1/takes");
+  localStorage.setItem("vestTakesToken", token);
+  state.takes = (listing.takes || []).slice().reverse();
+  const box = $("takes");
+  box.replaceChildren();
+  if (!state.takes.length) { setStatus("No takes on the server yet."); return; }
+  for (const item of state.takes) {
+    const li = document.createElement("li");
+    li.dataset.take = item.take;
+    const ok = processed(item.files);
+    li.innerHTML = `<div><strong>${item.take}</strong><span class="badge ${ok ? "ok" : ""}">${ok ? "processed" : "raw"}</span></div>
+      <div class="meta">${Object.keys(item.files || {}).length} files</div>`;
+    li.onclick = () => selectTake(item.take);
+    box.append(li);
+  }
+  setStatus(state.takes.length + " takes · open one to review");
+  $("process").disabled = false;
+}
+
+async function selectTake(name) {
+  stop(true);
+  state.take = name;
+  for (const li of $("takes").children) li.classList.toggle("active", li.dataset.take === name);
+  setStatus("Loading " + name + "…");
+  const meta = await api("/v1/takes/" + name);
+  const files = meta.files || {};
+  if (!processed(files)) {
+    state.report = null;
+    $("report").innerHTML = `<div class="row"><div class="about">This take is not processed yet. Tap Process (needs the server process venv), or process on your Mac and upload the artifacts.</div></div>`;
+    $("caption").innerHTML = `<span class="dim">${name} has raw upload only.</span>`;
+    $("aim").textContent = "—";
+    $("specwrap").innerHTML = `<span class="dim" style="color:#8b949e;padding:8px">No spectrogram until Process.</span>`;
+    $("version").replaceChildren();
+    $("version").disabled = true;
+    $("play").disabled = true;
+    // still allow listening to raw multi-channel as mono left? skip — use audio_00 if present via decode
+    if (files["audio_00.wav"]) {
+      await loadVersion(name, "audio_00.wav", true);
+      setStatus(name + " · raw upload (not processed)");
+    } else setStatus(name + " · nothing to play", true);
+    return;
+  }
+  const repBuf = await downloadBlob("/v1/takes/" + name + "/noise_report.json");
+  state.report = JSON.parse(new TextDecoder().decode(repBuf));
+  state.duration = state.report.duration_s || 0;
+  state.speech = (state.report.speech_frames || []).map(([a, b]) => [a * state.report.frame_s, b * state.report.frame_s]);
+  paintReport();
+  paintAim();
+  try {
+    const capsBuf = await downloadBlob("/v1/takes/" + name + "/captions.json");
+    const cj = JSON.parse(new TextDecoder().decode(capsBuf));
+    state.captions = cj.captions || [];
+  } catch (_) { state.captions = []; }
+  try {
+    const png = await downloadBlob("/v1/takes/" + name + "/spectrogram.png");
+    const url = URL.createObjectURL(new Blob([png], { type: "image/png" }));
+    $("specwrap").innerHTML = "";
+    const img = document.createElement("img");
+    img.alt = "Spectrogram";
+    img.src = url;
+    $("specwrap").append(img);
+  } catch (_) {
+    $("specwrap").innerHTML = `<span class="dim" style="color:#8b949e;padding:8px">No spectrogram.png</span>`;
+  }
+  const sel = $("version");
+  sel.replaceChildren();
+  for (const row of state.report.rows || []) {
+    const opt = document.createElement("option");
+    opt.value = row.file;
+    opt.textContent = row.name;
+    sel.append(opt);
+  }
+  sel.disabled = false;
+  const prefer = state.report.transcript_from || "voice_focus.wav";
+  sel.value = prefer;
+  sel.onchange = () => loadVersion(name, sel.value);
+  await loadVersion(name, sel.value);
+  setStatus(name + " · " + (state.report.rows?.length || 0) + " versions");
+  drawTimeline();
+  tickCaption(0);
+}
+
+function paintReport() {
+  const box = $("report");
+  box.replaceChildren();
+  for (const row of state.report.rows || []) {
+    const div = document.createElement("div");
+    div.className = "row";
+    div.dataset.file = row.file;
+    const better = row.better_than_raw_db;
+    div.innerHTML = `<div class="name">${row.name}</div>
+      <div class="about">${row.about || ""}</div>
+      <div class="nums">V/N ${row.voice_to_noise_db?.toFixed?.(1) ?? "—"} dB · vs raw <b>${better >= 0 ? "+" : ""}${Number(better).toFixed(1)} dB</b></div>`;
+    div.onclick = () => {
+      $("version").value = row.file;
+      loadVersion(state.take, row.file);
+    };
+    box.append(div);
+  }
+}
+function paintAim() {
+  const aim = state.report.aim || [];
+  if (!aim.length) { $("aim").textContent = "No talker track."; return; }
+  $("aim").innerHTML = aim.map(([s, e, az, el]) => {
+    const a = Number(az), side = Math.abs(a) < 8 ? "ahead" : (a > 0 ? Math.abs(a).toFixed(0) + "° left" : Math.abs(a).toFixed(0) + "° right");
+    return `${fmt(s * state.report.frame_s)}–${fmt(e * state.report.frame_s)} · ${side}`;
+  }).join("<br>");
+}
+function markActiveVersion(file) {
+  for (const row of $("report").children) row.classList.toggle("active", row.dataset.file === file);
+}
+
+async function loadVersion(take, file, rawFallback) {
+  stop(true);
+  state.version = file;
+  markActiveVersion(file);
+  setStatus("Fetching " + file + "…");
+  const buf = await downloadBlob("/v1/takes/" + take + "/" + file);
+  const ctx = state.ctx || new (window.AudioContext || window.webkitAudioContext)();
+  state.ctx = ctx;
+  let audioBuf;
+  try {
+    audioBuf = await ctx.decodeAudioData(buf.slice(0));
+  } catch (e) {
+    setStatus("Could not decode " + file, true);
+    throw e;
+  }
+  // multi-channel raw: mix to mono for listening
+  if (audioBuf.numberOfChannels > 1 && (rawFallback || file.startsWith("raw_") && file.includes("mic"))) {
+    const mono = ctx.createBuffer(1, audioBuf.length, audioBuf.sampleRate);
+    const out = mono.getChannelData(0);
+    const chans = audioBuf.numberOfChannels;
+    const tmp = [];
+    for (let c = 0; c < chans; c++) tmp.push(audioBuf.getChannelData(c));
+    for (let i = 0; i < out.length; i++) {
+      let s = 0;
+      for (let c = 0; c < chans; c++) s += tmp[c][i];
+      out[i] = s / chans;
+    }
+    audioBuf = mono;
+  }
+  // listen shaping: auto volume + optional tap cut (approx of desktop listen_level)
+  const shaped = shapeListen(audioBuf, state.speech, $("auto").checked, +$("boost").value, $("taps").checked);
+  state.audioBuf = shaped;
+  state.duration = shaped.duration;
+  state.offset = 0;
+  $("play").disabled = false;
+  $("play").textContent = "Play";
+  updateClock(0);
+  drawTimeline();
+  setStatus(take + " · " + file);
+}
+
+function shapeListen(audioBuf, speech, auto, boostDb, taps) {
+  const ctx = state.ctx;
+  const src = audioBuf.getChannelData(0);
+  const x = new Float32Array(src.length);
+  let mean = 0;
+  for (let i = 0; i < src.length; i++) mean += src[i];
+  mean /= src.length || 1;
+  for (let i = 0; i < src.length; i++) x[i] = (src[i] - mean) * 32768; // int16-ish domain like desktop
+  const blk = 16, nb = Math.floor(x.length / blk);
+  if (nb < 10) {
+    const out = ctx.createBuffer(1, audioBuf.length, audioBuf.sampleRate);
+    out.copyToChannel(audioBuf.getChannelData(0), 0);
+    return out;
+  }
+  const pk = new Float32Array(nb);
+  for (let i = 0; i < nb; i++) {
+    let m = 0;
+    for (let j = 0; j < blk; j++) m = Math.max(m, Math.abs(x[i * blk + j]));
+    pk[i] = Math.max(m, 1e-9);
+  }
+  const inSpeech = new Uint8Array(nb);
+  for (const [s, e] of speech || []) {
+    const a = Math.max(0, Math.floor(s * 1000)), b = Math.min(nb, Math.ceil(e * 1000));
+    for (let i = a; i < b; i++) inSpeech[i] = 1;
+  }
+  // rough voice level in dBFS
+  const nf = Math.floor(x.length / 800);
+  const lv = [];
+  const speechF = [];
+  for (let i = 0; i < nf; i++) {
+    let e = 0;
+    for (let j = 0; j < 800; j++) e += x[i * 800 + j] * x[i * 800 + j];
+    lv.push(10 * Math.log10(e / 800 + 1e-9) - 20 * Math.log10(32768));
+    let sp = false;
+    for (let k = 0; k < 50; k++) if (inSpeech[i * 50 + k]) { sp = true; break; }
+    speechF.push(sp);
+  }
+  let gainDb = boostDb;
+  if (auto) {
+    const vals = lv.filter((_, i) => speechF[i]);
+    const use = vals.length >= 20 ? vals : lv.filter((v) => v > median(lv));
+    use.sort((a, b) => a - b);
+    const p90 = use[Math.floor(use.length * 0.9)] ?? -40;
+    gainDb += (-16 - p90); // LOUD_VOICE_DB ~ -16
+  }
+  const g = Math.pow(10, gainDb / 20);
+  const need = new Float32Array(nb);
+  let voicePeak = 1;
+  if (taps) {
+    const peaks = [];
+    for (let i = 0; i < nb; i++) if (inSpeech[i]) peaks.push(pk[i]);
+    peaks.sort((a, b) => a - b);
+    voicePeak = (peaks[Math.floor(peaks.length * 0.99)] || peaks[peaks.length - 1] || 1) * Math.pow(10, 3 / 20);
+  }
+  for (let i = 0; i < nb; i++) {
+    let n = Math.min(1, 32767 * Math.pow(10, -1 / 20) / g / pk[i]);
+    if (taps) n = Math.min(n, Math.max(Math.pow(10, -40 / 20), Math.min(1, voicePeak / pk[i]) ** 2));
+    need[i] = n;
+  }
+  for (let k = 1; k <= 3; k++) for (let i = 0; i < nb - k; i++) need[i] = Math.min(need[i], need[i + k]);
+  const gain = new Float32Array(nb);
+  const rel = Math.exp(-1 / 60);
+  let cur = 1;
+  for (let i = 0; i < nb; i++) {
+    cur = Math.min(need[i], 1 - (1 - cur) * rel);
+    gain[i] = cur;
+  }
+  const y = new Float32Array(x.length);
+  for (let i = 0; i < nb * blk; i++) {
+    const gi = gain[Math.floor(i / blk)] * g;
+    y[i] = Math.max(-1, Math.min(1, (x[i] * gi) / 32768));
+  }
+  for (let i = nb * blk; i < y.length; i++) y[i] = Math.max(-1, Math.min(1, (x[i] * g) / 32768));
+  const out = ctx.createBuffer(1, y.length, audioBuf.sampleRate);
+  out.copyToChannel(y, 0);
+  return out;
+}
+function median(arr) {
+  if (!arr.length) return -60;
+  const a = arr.slice().sort((x, y) => x - y);
+  return a[Math.floor(a.length / 2)];
+}
+
+function stop(reset) {
+  if (state.source) {
+    try { state.source.stop(); } catch (_) {}
+    state.source.disconnect();
+    state.source = null;
+  }
+  if (state.playing) state.offset = Math.min(state.duration, currentTime());
+  state.playing = false;
+  $("play").textContent = "Play";
+  if (reset) state.offset = 0;
+}
+function currentTime() {
+  if (!state.playing || !state.ctx) return state.offset;
+  return Math.min(state.duration, state.offset + (state.ctx.currentTime - state.startedAt));
+}
+function play() {
+  if (!state.audioBuf || !state.ctx) return;
+  stop(false);
+  const src = state.ctx.createBufferSource();
+  src.buffer = state.audioBuf;
+  src.connect(state.ctx.destination);
+  const when = state.ctx.currentTime;
+  const off = Math.min(state.offset, Math.max(0, state.duration - 0.01));
+  src.start(when, off);
+  src.onended = () => {
+    if (state.source === src) {
+      state.playing = false;
+      state.offset = state.duration;
+      $("play").textContent = "Play";
+      updateClock(state.duration);
+      drawTimeline();
+    }
+  };
+  state.source = src;
+  state.startedAt = when;
+  state.offset = off;
+  state.playing = true;
+  $("play").textContent = "Pause";
+  if (state.ctx.state === "suspended") state.ctx.resume();
+}
+function togglePlay() {
+  if (state.playing) { stop(false); updateClock(state.offset); drawTimeline(); }
+  else play();
+}
+function seek(t) {
+  const playing = state.playing;
+  stop(false);
+  state.offset = Math.max(0, Math.min(state.duration, t));
+  updateClock(state.offset);
+  tickCaption(state.offset);
+  drawTimeline();
+  if (playing) play();
+}
+function updateClock(t) {
+  $("clock").textContent = fmt(t) + " / " + fmt(state.duration);
+}
+function tickCaption(t) {
+  const caps = state.captions;
+  if (!caps.length) {
+    $("caption").innerHTML = state.report ? `<span class="dim">No captions for this take.</span>` : $("caption").innerHTML;
+    return;
+  }
+  let cur = null;
+  for (const c of caps) {
+    const s = c[0], e = c[1], text = c[2], az = c[3];
+    if (s <= t && t <= e) { cur = { s, e, text, az }; break; }
+  }
+  if (!cur) {
+    $("caption").innerHTML = `<span class="dim">…</span>`;
+    return;
+  }
+  const side = cur.az == null ? "" : (Math.abs(cur.az) < 8 ? " · ahead" : (cur.az > 0 ? ` · ${Math.abs(cur.az).toFixed(0)}° left` : ` · ${Math.abs(cur.az).toFixed(0)}° right`));
+  $("caption").innerHTML = `<strong>${cur.text}</strong><span class="dim">${side}</span>`;
+}
+function drawTimeline() {
+  const c = $("timeline");
+  const w = c.clientWidth || c.parentElement.clientWidth || 600;
+  c.width = w * devicePixelRatio;
+  c.height = 64 * devicePixelRatio;
+  c.style.width = w + "px";
+  const g = c.getContext("2d");
+  g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  g.fillStyle = "#010409";
+  g.fillRect(0, 0, w, 64);
+  const dur = state.duration || 1;
+  const xs = (t) => t / dur * w;
+  if (state.speech) {
+    g.fillStyle = "#1f6feb55";
+    for (const [s, e] of state.speech) g.fillRect(xs(s), 8, Math.max(1, xs(e) - xs(s)), 48);
+  }
+  const t = currentTime();
+  g.strokeStyle = "#e6edf3";
+  g.beginPath();
+  g.moveTo(xs(t), 0);
+  g.lineTo(xs(t), 64);
+  g.stroke();
+}
+function loop() {
+  if (state.playing) {
+    const t = currentTime();
+    updateClock(t);
+    tickCaption(t);
+    drawTimeline();
+  }
+  requestAnimationFrame(loop);
+}
+loop();
+
+$("play").onclick = togglePlay;
+$("timeline").onclick = (e) => {
+  const r = $("timeline").getBoundingClientRect();
+  seek(((e.clientX - r.left) / r.width) * (state.duration || 0));
+};
+$("boost").oninput = () => { $("boostv").textContent = $("boost").value + " dB"; };
+$("boost").onchange = $("auto").onchange = $("taps").onchange = async () => {
+  if (state.take && state.version) await loadVersion(state.take, state.version);
+};
+$("refresh").onclick = () => loadTakes().catch((e) => setStatus(e.message, true));
+$("process").onclick = async () => {
+  if (!state.take) { setStatus("Pick a take first.", true); return; }
+  $("process").disabled = true;
+  setStatus("Requesting Process for " + state.take + "…");
+  try {
+    const res = await api("/v1/takes/" + state.take + "/process", { method: "POST" });
+    setStatus(res.message || "Process started.");
+    if (res.job) pollJob(res.job);
+  } catch (e) {
+    setStatus(e.message, true);
+  } finally {
+    $("process").disabled = false;
+  }
+};
+async function pollJob(id) {
+  for (let i = 0; i < 600; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    try {
+      const j = await api("/v1/jobs/" + id);
+      setStatus(j.message || j.status);
+      if (j.status === "done") { await loadTakes(); await selectTake(state.take); return; }
+      if (j.status === "error") { setStatus(j.message || "Process failed.", true); return; }
+    } catch (e) { setStatus(e.message, true); return; }
+  }
+}
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input,textarea,select")) return;
+  if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+  if (e.code === "ArrowLeft") seek(currentTime() - 2);
+  if (e.code === "ArrowRight") seek(currentTime() + 2);
+});
+if (tokenBox.value) loadTakes().catch((e) => setStatus(e.message, true));
+</script>
+</body>
+</html>

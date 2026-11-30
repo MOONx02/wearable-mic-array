@@ -15,14 +15,19 @@ retries from the byte count in the reply.
 
     GET /
         a page that lists the takes. The token is typed there and is not stored on the server.
+    GET /review
+        Vest Review web app: listen to versions, noise report, captions, process button.
     GET /v1/takes
     GET /v1/takes/T0003
     GET /v1/takes/T0003/audio_00.wav?offset=0&n=32768
         the raw bytes, so a review app can pull the take. X-Stored is the whole file.
+    POST /v1/takes/T0003/process
+        queue vest6_process when VEST_PROCESS_PY points at a Python that can import it.
 
 VEST_TAKES_DIR is where folders are written. VEST_TAKES_TOKEN, or the first
 line of VEST_TAKES_TOKEN_FILE, is the bearer token. VEST_TAKES_PORT defaults
-to 8780.
+to 8780. Optional: VEST_PROCESS_PY, VEST_PROCESS_DIR (repo esp32s3 root containing
+tools/vest6_process.py).
 """
 
 from __future__ import annotations
@@ -30,19 +35,39 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import threading
+import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 TAKE_RE = re.compile(r"T[0-9]{4}")
-NAME_RE = re.compile(r"audio_[0-9]{2}\.wav|video\.bin|info\.txt|receipt\.txt")
+NAME_RE = re.compile(
+    r"(?:"
+    r"audio_[0-9]{2}|"
+    r"raw_[68]mic|"
+    r"raw_mic(?:_echo_removed)?|"
+    r"mic_average|beam(?:_mvdr)?|mic_filter|"
+    r"voice_focus(?:_old|_echo_removed)?"
+    r")\.wav|"
+    r"video\.bin|camera\.bin|info\.txt|receipt\.txt|"
+    r"noise_report\.(?:txt|json)|spectrogram\.png|directions\.csv|"
+    r"transcript\.txt|subtitles\.srt|captions\.json|highlights\.json"
+)
 MAX_PIECE = 1024 * 1024
 
 ROOT = Path(os.environ.get("VEST_TAKES_DIR", "/var/lib/vest-takes"))
 PORT = int(os.environ.get("VEST_TAKES_PORT", "8780"))
+HERE = Path(__file__).resolve().parent
+WEB = HERE / "vest_takes_web"
+PROCESS_PY = os.environ.get("VEST_PROCESS_PY", "").strip()
+PROCESS_DIR = Path(os.environ.get("VEST_PROCESS_DIR", str(HERE.parent)))
 _locks: dict[str, threading.Lock] = {}
 _locks_guard = threading.Lock()
+_jobs: dict[str, dict] = {}
+_jobs_guard = threading.Lock()
 
 
 def token() -> str:
@@ -68,6 +93,69 @@ def take_dir(take: str) -> Path:
     if path.parent != ROOT.resolve() or not TAKE_RE.fullmatch(take):
         raise ValueError(take)
     return path
+
+
+def content_type(name: str) -> str:
+    if name.endswith(".wav"):
+        return "audio/wav"
+    if name.endswith(".png"):
+        return "image/png"
+    if name.endswith(".json"):
+        return "application/json"
+    if name.endswith(".txt") or name.endswith(".csv") or name.endswith(".srt"):
+        return "text/plain; charset=utf-8"
+    return "application/octet-stream"
+
+
+def review_html() -> bytes:
+    path = WEB / "review.html"
+    if path.is_file():
+        return path.read_bytes()
+    return b"<h1>Vest Review</h1><p>review.html missing on the server.</p>"
+
+
+def process_available() -> bool:
+    return bool(PROCESS_PY) and (PROCESS_DIR / "tools" / "vest6_process.py").is_file()
+
+
+def run_process_job(job_id: str, take: str) -> None:
+    with _jobs_guard:
+        job = _jobs[job_id]
+        job["status"] = "running"
+        job["message"] = f"Processing {take}…"
+    folder = take_dir(take)
+    log_path = folder / "process.log"
+    cmd = [
+        PROCESS_PY,
+        str(PROCESS_DIR / "tools" / "vest6_process.py"),
+        str(folder),
+        "--out",
+        str(ROOT),
+        "--model",
+        os.environ.get("VEST_PROCESS_MODEL", "base.en"),
+        "--low-priority",
+    ]
+    try:
+        with log_path.open("w", encoding="utf-8") as log:
+            log.write(" ".join(cmd) + "\n")
+            log.flush()
+            proc = subprocess.run(
+                cmd,
+                cwd=str(PROCESS_DIR),
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                timeout=int(os.environ.get("VEST_PROCESS_TIMEOUT", "3600")),
+                env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "HF_HUB_DISABLE_TELEMETRY": "1"},
+            )
+        if proc.returncode != 0:
+            raise RuntimeError(f"process exited {proc.returncode}; see process.log")
+        with _jobs_guard:
+            job["status"] = "done"
+            job["message"] = f"{take} processed."
+    except Exception as exc:  # noqa: BLE001
+        with _jobs_guard:
+            job["status"] = "error"
+            job["message"] = str(exc)
 
 
 PAGE = """<!doctype html>
@@ -107,7 +195,8 @@ PAGE = """<!doctype html>
 <body>
 <main>
   <h1>Uploaded takes</h1>
-  <p class="lead">Browse and download takes the vest has uploaded to this server.</p>
+  <p class="lead">Browse and download takes the vest has uploaded.
+    <a href="/review" style="color:#58a6ff">Open Vest Review</a> to listen and compare versions.</p>
   <form id="gate">
     <label>Token <input id="token" type="password" autocomplete="current-password"></label>
     <button type="submit">Show takes</button>
@@ -330,18 +419,37 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if path in ("/review", "/review.html"):
+            body = review_html()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path == "/health":
-            self._json(200, {"ok": True})
+            self._json(200, {"ok": True, "process": process_available()})
             return
         if not self._authorized():
             return
-        if self.path.split("?", 1)[0] == "/v1/takes":
+        if path == "/v1/takes":
             takes = []
             if ROOT.is_dir():
                 for folder in sorted(p for p in ROOT.iterdir() if p.is_dir() and TAKE_RE.fullmatch(p.name)):
                     files = {f.name: f.stat().st_size for f in folder.iterdir() if f.is_file()}
                     takes.append({"take": folder.name, "files": files})
-            self._json(200, {"takes": takes})
+            self._json(200, {"takes": takes, "process": process_available()})
+            return
+        bits = [b for b in path.split("/") if b]
+        if len(bits) == 3 and bits[0] == "v1" and bits[1] == "jobs":
+            with _jobs_guard:
+                job = dict(_jobs.get(bits[2], {}))
+            if not job:
+                self._json(404, {"error": "not found"})
+                return
+            self._json(200, job)
             return
         parsed = self._parts()
         if parsed is None:
@@ -354,7 +462,7 @@ class Handler(BaseHTTPRequestHandler):
                 files = {f.name: f.stat().st_size for f in folder.iterdir() if f.is_file()}
             self._json(200, {"take": take, "files": files})
             return
-        path = folder / name
+        file_path = folder / name
         query = parse_qs(urlsplit(self.path).query)
         if "n" in query:
             try:
@@ -363,30 +471,27 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 self._json(400, {"error": "bad piece"})
                 return
-            if offset < 0 or n < 0 or n > MAX_PIECE or not path.is_file():
-                self._json(404 if not path.is_file() else 400, {"error": "bad piece" if path.is_file() else "not found"})
+            if offset < 0 or n < 0 or n > MAX_PIECE or not file_path.is_file():
+                self._json(404 if not file_path.is_file() else 400, {"error": "bad piece" if file_path.is_file() else "not found"})
                 return
-            with path.open("rb") as f:
+            with file_path.open("rb") as f:
                 f.seek(offset)
                 data = f.read(n)
             self.send_response(200)
-            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Type", content_type(name))
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("X-Stored", str(path.stat().st_size))
+            self.send_header("X-Stored", str(file_path.stat().st_size))
             self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(data)
             return
         if "download" in query:
-            if not path.is_file():
+            if not file_path.is_file():
                 self._json(404, {"error": "not found"})
                 return
-            data = path.read_bytes()
-            ctype = "text/plain; charset=utf-8" if name.endswith(".txt") else "application/octet-stream"
-            if name.endswith(".wav"):
-                ctype = "audio/wav"
+            data = file_path.read_bytes()
             self.send_response(200)
-            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Type", content_type(name))
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Content-Disposition", f'attachment; filename="{take}_{name}"')
             self.send_header("X-Stored", str(len(data)))
@@ -394,11 +499,34 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
-        stored = path.stat().st_size if path.is_file() else 0
+        stored = file_path.stat().st_size if file_path.is_file() else 0
         self._json(200, {"take": take, "name": name, "stored": stored})
 
     def do_POST(self) -> None:  # noqa: N802
         if not self._authorized():
+            return
+        path = self.path.split("?", 1)[0]
+        bits = [b for b in path.split("/") if b]
+        if len(bits) == 4 and bits[0] == "v1" and bits[1] == "takes" and TAKE_RE.fullmatch(bits[2]) and bits[3] == "process":
+            take = bits[2]
+            length = int(self.headers.get("Content-Length", "0") or 0)
+            if length:
+                self.rfile.read(length)
+            if not process_available():
+                self._json(503, {
+                    "error": "process not installed on this server",
+                    "hint": "Set VEST_PROCESS_PY to a Python with numpy/faster-whisper/PySide6 and "
+                            "VEST_PROCESS_DIR to the esp32s3 folder, or process on a Mac and upload the artifacts.",
+                })
+                return
+            if not (take_dir(take) / "audio_00.wav").is_file() and not (take_dir(take) / "info.txt").is_file():
+                self._json(404, {"error": "take not found"})
+                return
+            job_id = uuid.uuid4().hex[:12]
+            with _jobs_guard:
+                _jobs[job_id] = {"id": job_id, "take": take, "status": "queued", "message": "queued", "started": time.time()}
+            threading.Thread(target=run_process_job, args=(job_id, take), daemon=True).start()
+            self._json(202, {"job": job_id, "status": "queued", "message": f"Process queued for {take}."})
             return
         parsed = self._parts()
         if parsed is None:
@@ -421,19 +549,19 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"error": "short body"})
             return
         folder = take_dir(take)
-        path = folder / name
+        file_path = folder / name
         with file_lock(f"{take}/{name}"):
             folder.mkdir(parents=True, exist_ok=True)
-            stored = path.stat().st_size if path.is_file() else 0
+            stored = file_path.stat().st_size if file_path.is_file() else 0
             if offset > stored:
                 self._json(409, {"take": take, "name": name, "stored": stored, "error": "gap"})
                 return
             if offset + length > stored:
-                with path.open("r+b" if path.exists() else "wb") as out:
+                with file_path.open("r+b" if file_path.exists() else "wb") as out:
                     out.seek(offset)
                     out.write(data[stored - offset :])
                     out.truncate()
-                stored = path.stat().st_size
+                stored = file_path.stat().st_size
         self._json(200, {"take": take, "name": name, "stored": stored})
 
 
