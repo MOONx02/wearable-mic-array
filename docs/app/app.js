@@ -3947,7 +3947,7 @@ setInterval(() => {
   model.tick(S.thr, t0 < cap.voiceUntil);
   // Direction finding stays on the tablet. Send the compact angle command back to the board; firmware
   // maps front angles to D6/D7 PWM and rear angles to four taps on the matching side.
-  const hapticFirmware = ["v5", "v6", "v7", "v8"].some((v) => boardFw.startsWith(`cam_mic_vest8 ${v}`));
+  const hapticFirmware = ["v5", "v6", "v7", "v8", "v9"].some((v) => boardFw.startsWith(`cam_mic_vest8 ${v}`));
   if (conn && !(conn instanceof DemoConn) && connState === "streaming" && hapticFirmware) {
     const d = model.last;
     const angle = S.vibrate && d && model.now - d.t < 0.35 ? orient(d.angle) : null;
@@ -4383,8 +4383,20 @@ $("netsave").onclick = () => {
   msg[2] = (bytes.length >> 8) & 255;
   msg.set(bytes, 3);
   conn.send(msg);
-  hint(S.upDel ? "Sent. After a take, the vest uploads and then deletes the audio and video."
-               : "Sent. After a take, the vest uploads and leaves the card copy.");
+  hint(S.upDel ? "Sent. Use Upload to cloud (or three presses) after a take; then audio and video are deleted."
+               : "Sent. Use Upload to cloud (or three presses) after a take; the card keeps its copy.");
+};
+$("netupload").onclick = () => {
+  if (!conn || conn instanceof DemoConn || connState !== "streaming") {
+    hint("Connect the vest over USB first.");
+    return;
+  }
+  if ($("rec").classList.contains("on")) {
+    hint("Stop the take first, then Upload to cloud.");
+    return;
+  }
+  conn.send(new Uint8Array([117]));  // 'u': same as three button presses
+  hint("Upload started on the vest (same as three presses). Watch the Log for progress.");
 };
 
 const boardLog = [];
@@ -4758,7 +4770,16 @@ calShow();
 resize();
 requestAnimationFrame(render);
 if (cap.on) asrLoad();
-if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ($("appver")) $("appver").textContent = APP_VERSION;
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (refreshing) return;
+    refreshing = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 if (params.get("ws")) connect(new WsConn(params.get("ws")));
 else if (params.has("demo")) connect(new DemoConn());
 else if (APP_WS) connect(usbConn());

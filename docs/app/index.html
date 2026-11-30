@@ -119,6 +119,7 @@
   <label>Token <input id="upToken" class="token" type="password" autocomplete="off"></label>
   <label title="After the server confirms the size, delete the audio and video on the card. info.txt stays."><input id="upDel" type="checkbox"> Delete after upload</label>
   <button id="netsave" type="button">Save to vest</button>
+  <button id="netupload" type="button" title="Same as pressing the vest button three times: join Wi-Fi and upload finished takes, then turn the radio off">Upload to cloud</button>
 </div>
 <div id="calbar">
   <b>Calibrate</b>
@@ -148,7 +149,7 @@
 <div id="wrap">
   <canvas id="cv"></canvas>
   <div id="connect">
-    <h1>Mic array 360</h1>
+    <h1>Mic array 360 <span id="appver" style="font-size:0.55em;font-weight:600;opacity:0.55"></span></h1>
     <p>Plug the ESP32-S3 (cam_mic_vest8 firmware; cam_mic_vest6 also works) into this device's USB-C port, then tap Connect and pick the board.</p>
     <button id="go" class="big on">Connect USB</button>
     <button id="demo">Demo (no board)</button>
@@ -160,6 +161,6 @@
     <div id="loglines"></div>
   </div>
 </div>
-<script src="app.js"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>

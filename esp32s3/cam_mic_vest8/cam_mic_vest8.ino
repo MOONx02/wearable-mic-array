@@ -16,7 +16,7 @@
 // Controls (record button: D2 to GND; the BOOT button does the same):
 //   one press             start recording, voice only
 //   two presses           start recording, voice + video (second press within 0.5 s of letting go)
-//   three presses         upload every finished take the server hasn't confirmed, then Wi-Fi off
+//   three presses / 'u'   upload every finished take the server hasn't confirmed, then Wi-Fi off
 //   any press while recording   stop
 // Wi-Fi stays off except during that three-press upload: the radio put a steady click on some PDM
 // mics, so we never auto-join after a take. Upload only runs when not recording, so those clicks
@@ -37,10 +37,12 @@
 //   matching side. This is the web app's lightweight path.
 //   't' + 6 bytes (year-2000, month, day, hour, minute, second) = the computer's clock, in local time.
 //   The card has no clock of its own; without this, file dates show up as 1 Jan 1960.
-//   'W' + uint16 length + JSON = Wi-Fi and server settings, saved on the board. Three button presses join
-//   that Wi-Fi and upload the takes in pieces; the radio is off the rest of the time because it adds noise
-//   to some mics. Audio and video are deleted from the card only when "del" is 1 and the server's stored
-//   size matches.
+//   'W' + uint16 length + JSON = Wi-Fi and server settings, saved on the board. Three button presses, or
+//   'u' from the web app, join that Wi-Fi and upload the takes in pieces; the radio is off the rest of the
+//   time because it adds noise to some mics. Audio and video are deleted from the card only when "del" is
+//   1 and the server's stored size matches.
+//   'u' = same as three button presses: upload finished takes that the server hasn't confirmed, then
+//   Wi-Fi off. Ignored while a take is still open (the flag waits until stop).
 // Mic packets: 'M' 'K', uint32 seq, uint16 frames, uint8 mask, uint8 0, int16 samples of the masked channels.
 //   'k' + one mask byte = stream only those channels (bit n = ch n), for hosts whose USB link can't carry
 //   all eight plus the camera. The host repeats it; with no 'k' for 5 s the board goes back to all eight.
@@ -106,7 +108,7 @@ constexpr int SLOTS = 8;
 constexpr int CHANNELS = 8;
 constexpr uint8_t ALL_MICS = (1 << CHANNELS) - 1;
 constexpr const char *FIRMWARE = "cam_mic_vest8";
-constexpr int FIRMWARE_VERSION = 8;  // three-press upload only (Wi-Fi off otherwise) + Kevin haptics
+constexpr int FIRMWARE_VERSION = 9;  // three-press / USB 'u' upload (Wi-Fi off otherwise) + Kevin haptics
 constexpr const char *MIC_LAYOUT = "vest8: D1 ch0 inner R / ch1 inner L, D3 ch2 outer R / ch3 outer L, "
                                    "D4 ch4 top R / ch5 top L, D5 ch6 back R / ch7 back L (SEL 3V3 = right), clock D0";
 // x toward the wearer's left, y forward, z up (mm), per channel
@@ -544,6 +546,10 @@ static void camera_task(void *) {
     while (usb_serial_jtag_read_bytes(&ch, 1, 0) == 1) {
       if (ch == 'a' || ch == 'v' || ch == 's') {
         rec_request.store(ch == 'a' ? 1 : ch == 'v' ? 2 : 3);
+        continue;
+      }
+      if (ch == 'u') {
+        upload_request.store(true);  // same as three button presses
         continue;
       }
       if (ch == 'k') {
