@@ -72,6 +72,10 @@
   }
   #netpane input.url { width: 240px; }
   #netpane input.token { width: 200px; }
+  #upprog { display: none; width: 100%; flex-basis: 100%; gap: 8px; align-items: center; }
+  #upprog.on { display: flex; }
+  #upprog progress { flex: 1; min-width: 120px; height: 14px; accent-color: #3fb950; }
+  #upinfo { color: #e6edf3; font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -120,6 +124,7 @@
   <label title="After the server confirms the size, delete the audio and video on the card. info.txt stays."><input id="upDel" type="checkbox"> Delete after upload</label>
   <button id="netsave" type="button">Save to vest</button>
   <button id="netupload" type="button" title="Same as pressing the vest button three times: join Wi-Fi and upload finished takes, then turn the radio off">Upload to cloud</button>
+  <div id="upprog"><progress id="upbar" max="1" value="0"></progress><span id="upinfo"></span></div>
 </div>
 <div id="calbar">
   <b>Calibrate</b>

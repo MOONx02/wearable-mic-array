@@ -1490,7 +1490,10 @@ const parser = new Parser({
           hint(`Layout set from the board: ${PRESETS[lay].name}.`);
         }
       }
-    } else boardMsg = msg;
+    } else {
+      boardMsg = msg;
+      if (msg.startsWith("upload: ")) cloudUploadStatus(msg.slice(8));
+    }
   },
 });
 
@@ -4386,6 +4389,54 @@ $("netsave").onclick = () => {
   hint(S.upDel ? "Sent. Use Upload to cloud (or three presses) after a take; then audio and video are deleted."
                : "Sent. Use Upload to cloud (or three presses) after a take; the card keeps its copy.");
 };
+function cloudUploadOpen() {
+  $("netpane").classList.add("open");
+  $("netbtn").classList.add("on");
+  fillNet();
+  setTimeout(resize, 0);
+}
+function cloudUploadBusy(on, label) {
+  const btn = $("netupload");
+  btn.classList.toggle("on", on);
+  btn.disabled = on;
+  btn.textContent = on ? "Uploading…" : "Upload to cloud";
+  $("upprog").classList.toggle("on", on || !!label);
+  if (label != null) $("upinfo").textContent = label;
+}
+function cloudUploadStatus(body) {
+  const bar = $("upbar");
+  const kb = /^(\S+) (\S+) (\d+)\/(\d+) KB$/.exec(body);
+  if (kb) {
+    const [, take, file, a, b] = kb;
+    const total = Math.max(+b, 1), have = Math.min(+a, total);
+    bar.max = total;
+    bar.value = have;
+    cloudUploadBusy(true, `${take} · ${file} · ${have}/${total} KB`);
+    hint(`Uploading ${take} ${file}: ${have}/${total} KB`);
+    return;
+  }
+  if (/ done,/.test(body)) {
+    bar.removeAttribute("value");
+    cloudUploadBusy(true, body);
+    hint(`Upload: ${body}`);
+    return;
+  }
+  if (/^(joining |no Wi-Fi|nothing new|can't join|finished)/.test(body) || / stopped/.test(body)) {
+    const done = /^(finished|nothing new|can't join|no Wi-Fi)/.test(body) || / stopped/.test(body);
+    if (done) {
+      if (body.startsWith("finished")) { bar.max = 1; bar.value = 1; }
+      else { bar.max = 1; bar.value = 0; }
+      cloudUploadBusy(false, body);
+      $("upprog").classList.add("on");
+      hint(`Upload: ${body}`);
+    } else {
+      bar.removeAttribute("value");
+      cloudUploadBusy(true, body);
+      cloudUploadOpen();
+      hint(`Upload: ${body}`);
+    }
+  }
+}
 $("netupload").onclick = () => {
   if (!conn || conn instanceof DemoConn || connState !== "streaming") {
     hint("Connect the vest over USB first.");
@@ -4395,8 +4446,12 @@ $("netupload").onclick = () => {
     hint("Stop the take first, then Upload to cloud.");
     return;
   }
+  if ($("netupload").disabled) return;
+  cloudUploadOpen();
+  $("upbar").removeAttribute("value");
+  cloudUploadBusy(true, "starting…");
   conn.send(new Uint8Array([117]));  // 'u': same as three button presses
-  hint("Upload started on the vest (same as three presses). Watch the Log for progress.");
+  hint("Upload started on the vest…");
 };
 
 const boardLog = [];
