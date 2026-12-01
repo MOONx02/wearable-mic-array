@@ -118,12 +118,22 @@ def review_html() -> bytes:
     import time
     import urllib.request
 
+    path = WEB / "review.html"
+    local = path.read_bytes() if path.is_file() else b""
     if REVIEW_URL:
         now = time.time()
-        if _review_cache["body"] and now - float(_review_cache["at"]) < 60:
+        if _review_cache["body"] and now - float(_review_cache["at"]) < 30:
             return _review_cache["body"]  # type: ignore[return-value]
         try:
-            req = urllib.request.Request(REVIEW_URL, headers={"User-Agent": "vest-takes-review/1"})
+            bust = REVIEW_URL + ("&" if "?" in REVIEW_URL else "?") + "v=" + str(int(now // 30))
+            req = urllib.request.Request(
+                bust,
+                headers={
+                    "User-Agent": "vest-takes-review/1",
+                    "Cache-Control": "no-cache",
+                    "Pragma": "no-cache",
+                },
+            )
             with urllib.request.urlopen(req, timeout=12) as resp:
                 body = resp.read()
             if b"Vest Review" in body and len(body) > 1000:
@@ -132,9 +142,8 @@ def review_html() -> bytes:
                 return body
         except Exception:
             pass
-    path = WEB / "review.html"
-    if path.is_file():
-        return path.read_bytes()
+    if local:
+        return local
     if _review_cache["body"]:
         return _review_cache["body"]  # type: ignore[return-value]
     return b"<h1>Vest Review</h1><p>review.html missing on the server.</p>"
