@@ -5,47 +5,53 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vest Review</title>
 <style>
-  :root { color-scheme: dark; --bg:#0d1117; --panel:#161b22; --edge:#30363d; --ink:#e6edf3; --dim:#8b949e; --acc:#1f6feb; --good:#3fb950; --warn:#e3b341; }
+  :root { color-scheme: dark; --bg:#0d1117; --panel:#161b22; --edge:#30363d; --ink:#e6edf3; --dim:#8b949e; --acc:#1f6feb; --good:#3fb950; --talk:#58a6ff; --glow:#ffa657; --loud:#ff7b72; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 14px -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; height: 100vh; display: flex; flex-direction: column; }
   header { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--edge); background: var(--panel); }
   header h1 { font-size: 16px; margin: 0; font-weight: 600; }
   header a { color: #58a6ff; text-decoration: none; }
   header label { display: flex; gap: 6px; align-items: center; color: var(--dim); }
-  header input[type=password], header input[type=text] { background: var(--bg); color: var(--ink); border: 1px solid var(--edge); border-radius: 8px; padding: 7px 10px; font: inherit; min-width: 220px; }
+  header input[type=password] { background: var(--bg); color: var(--ink); border: 1px solid var(--edge); border-radius: 8px; padding: 7px 10px; font: inherit; min-width: 200px; }
   button, select { background: #21262d; color: var(--ink); border: 1px solid var(--edge); border-radius: 8px; padding: 7px 12px; font: inherit; cursor: pointer; }
   button.primary { background: var(--acc); border-color: #58a6ff; color: #fff; }
   button.on { background: var(--acc); border-color: #58a6ff; }
   button:disabled { opacity: 0.45; cursor: default; }
   #status { color: var(--dim); flex: 1; min-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #status.err { color: #ff7b72; }
-  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px 1fr 300px; gap: 0; }
-  @media (max-width: 960px) { main { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; } }
-  aside, section, .panel { border-right: 1px solid var(--edge); overflow: auto; background: var(--bg); }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 200px 1fr 280px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; grid-template-rows: 140px 1fr 220px; } }
+  aside, .panel { overflow: auto; background: var(--bg); border-right: 1px solid var(--edge); }
   .panel { border-right: 0; border-left: 1px solid var(--edge); }
-  aside h2, .panel h2, .stage h2 { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; margin: 0; padding: 10px 12px 6px; }
+  aside h2, .panel h2 { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; margin: 0; padding: 10px 12px 6px; }
   #takes { list-style: none; margin: 0; padding: 0 0 16px; }
-  #takes li { padding: 10px 12px; border-bottom: 1px solid var(--edge); cursor: pointer; }
+  #takes li { padding: 9px 12px; border-bottom: 1px solid var(--edge); cursor: pointer; }
   #takes li:hover { background: #21262d; }
   #takes li.active { background: #1f6feb33; border-left: 3px solid var(--acc); }
   #takes .meta { color: var(--dim); font-size: 12px; margin-top: 2px; }
   #takes .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: #21262d; color: var(--dim); margin-left: 6px; }
   #takes .badge.ok { background: #23863644; color: var(--good); }
   .stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-  .transport { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--edge); }
-  .transport input[type=range] { width: 90px; }
-  #clock { font-variant-numeric: tabular-nums; color: var(--dim); min-width: 90px; }
-  #timeline { width: 100%; height: 64px; display: block; background: #010409; cursor: pointer; border-bottom: 1px solid var(--edge); }
-  #caption { min-height: 3.2em; padding: 10px 14px; border-bottom: 1px solid var(--edge); color: var(--ink); line-height: 1.45; }
+  #camwrap { flex: 1.4; min-height: 180px; background: #010409; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #camstage { position: relative; max-width: 100%; max-height: 100%; transform-origin: center center; }
+  #cam { max-width: min(100%, 960px); max-height: 55vh; display: block; }
+  #overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  .transport, .options { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--edge); }
+  .options { color: var(--dim); font-size: 13px; }
+  .options label { display: flex; gap: 5px; align-items: center; }
+  .transport input[type=range], .options input[type=range] { width: 88px; }
+  .options input[type=number] { width: 56px; background: #21262d; color: var(--ink); border: 1px solid var(--edge); border-radius: 6px; padding: 4px 6px; font: inherit; }
+  #clock { font-variant-numeric: tabular-nums; color: var(--dim); min-width: 96px; }
+  #timeline { width: 100%; height: 56px; display: block; background: #010409; cursor: pointer; border-bottom: 1px solid var(--edge); }
+  #caption { min-height: 2.6em; padding: 8px 14px; border-bottom: 1px solid var(--edge); line-height: 1.4; }
   #caption .dim { color: var(--dim); }
-  #specwrap { flex: 1; min-height: 120px; overflow: auto; padding: 10px; background: #010409; }
+  #specwrap { flex: 0.7; min-height: 80px; overflow: auto; padding: 8px; background: #010409; border-bottom: 1px solid var(--edge); }
   #specwrap img { max-width: 100%; display: block; border-radius: 6px; }
-  #report { padding: 0 0 16px; }
-  #report .row { padding: 10px 12px; border-bottom: 1px solid var(--edge); cursor: pointer; }
+  #report .row { padding: 9px 12px; border-bottom: 1px solid var(--edge); cursor: pointer; }
   #report .row:hover, #report .row.active { background: #1f6feb22; }
   #report .name { font-weight: 600; }
   #report .about { color: var(--dim); font-size: 12px; margin-top: 2px; }
-  #report .nums { margin-top: 6px; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #report .nums { margin-top: 5px; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
   #report .nums b { color: var(--good); font-weight: 600; }
   #aim { padding: 8px 12px 16px; color: var(--dim); font-size: 12px; line-height: 1.5; }
 </style>
@@ -56,7 +62,7 @@
   <a href="/">Browse / download</a>
   <label>Token <input id="token" type="password" autocomplete="current-password"></label>
   <button id="refresh" type="button">Refresh</button>
-  <button id="process" class="primary" type="button" disabled title="Runs vest6_process on the server when the process venv is installed">Process</button>
+  <button id="process" class="primary" type="button" disabled title="Runs vest6_process on the server (6/8-mic takes)">Process</button>
   <span id="status" role="status">Paste the token to load takes.</span>
 </header>
 <main>
@@ -65,6 +71,12 @@
     <ul id="takes"></ul>
   </aside>
   <div class="stage">
+    <div id="camwrap">
+      <div id="camstage">
+        <img id="cam" alt="">
+        <canvas id="overlay"></canvas>
+      </div>
+    </div>
     <div class="transport">
       <button id="play" type="button" disabled>Play</button>
       <span id="clock">0:00 / 0:00</span>
@@ -73,9 +85,25 @@
       <label title="Cut taps and bangs down toward the voice level"><input id="taps" type="checkbox" checked> Remove taps</label>
       <select id="version" disabled></select>
     </div>
-    <canvas id="timeline" height="64"></canvas>
-    <div id="caption"><span class="dim">Pick a processed take to review.</span></div>
-    <div id="specwrap"><span class="dim" style="color:#8b949e;padding:8px">Spectrogram appears after Process.</span></div>
+    <div class="options">
+      <label><input id="subs" type="checkbox" checked> Subtitles</label>
+      <label><input id="dirs" type="checkbox" checked> Directions</label>
+      <label><input id="mirror" type="checkbox"> Mirror</label>
+      <label>Rotate
+        <select id="rotate">
+          <option value="0">0°</option>
+          <option value="90">90°</option>
+          <option value="180">180°</option>
+          <option value="270">270°</option>
+        </select>
+      </label>
+      <label title="Camera horizontal field of view used to place direction marks">FOV <input id="hfov" type="number" min="20" max="140" value="60">°</label>
+      <label title="Rotate the direction overlay so 0° matches camera centre (vest Aim / Set centre)">Aim <input id="aimoff" type="number" min="-180" max="180" step="1" value="0">°</label>
+      <label title="Only show direction marks at least this loud (dB over quiet, as stored)">Threshold <input id="thr" type="range" min="0" max="40" step="1" value="12"> <span id="thrv">12</span></label>
+    </div>
+    <canvas id="timeline" height="56"></canvas>
+    <div id="caption"><span class="dim">Pick a take to review.</span></div>
+    <div id="specwrap"><span class="dim" style="color:#8b949e;padding:8px">Spectrogram after Process.</span></div>
   </div>
   <div class="panel">
     <h2>Noise report</h2>
@@ -89,22 +117,13 @@ const $ = (id) => document.getElementById(id);
 const tokenBox = $("token");
 const statusEl = $("status");
 tokenBox.value = localStorage.getItem("vestTakesToken") || "";
-const FS = 16000;
+const FS = 16000, HOLD_S = 2.5;
 const state = {
-  takes: [],
-  take: null,
-  report: null,
-  captions: [],
-  speech: [],
-  version: null,
-  audioBuf: null,
-  ctx: null,
-  source: null,
-  startedAt: 0,
-  offset: 0,
-  playing: false,
-  duration: 0,
-  gainNode: null,
+  takes: [], take: null, files: {}, report: null, captions: [], speech: [],
+  version: null, audioBuf: null, ctx: null, source: null,
+  startedAt: 0, offset: 0, playing: false, duration: 0,
+  frames: [], frameUrls: [], dets: [], aim: [],
+  pic: { left: 0, top: 0, width: 0, height: 0 },
 };
 
 function setStatus(text, err) {
@@ -113,8 +132,14 @@ function setStatus(text, err) {
 }
 function fmt(t) {
   t = Math.max(0, t || 0);
-  const m = Math.floor(t / 60), s = Math.floor(t % 60);
-  return m + ":" + String(s).padStart(2, "0");
+  return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+}
+function wrap(a) { return ((a + 180) % 360 + 360) % 360 - 180; }
+function side(az) {
+  const a = Math.abs(az);
+  if (a < 8) return "ahead";
+  if (a > 170) return "behind";
+  return Math.abs(az).toFixed(0) + "° " + (az > 0 ? "left" : "right");
 }
 async function api(path, opts = {}) {
   const res = await fetch(path, {
@@ -129,12 +154,7 @@ async function api(path, opts = {}) {
   }
   const kind = res.headers.get("content-type") || "";
   if (kind.includes("json")) return res.json();
-  if (kind.includes("text") || path.includes(".txt") || path.includes(".csv") || path.includes(".srt")) return res.text();
   return res.arrayBuffer();
-}
-function authUrl(path) {
-  // browser <audio>/<img> can't send Bearer; use blob fetches instead
-  return path;
 }
 async function downloadBlob(path) {
   const url = path.includes("?") ? path : path + "?download=1";
@@ -143,9 +163,54 @@ async function downloadBlob(path) {
   if (!res.ok) throw new Error("The server answered " + res.status + ".");
   return res.arrayBuffer();
 }
-
 function processed(files) {
   return !!(files && files["noise_report.json"] && files["voice_focus.wav"]);
+}
+function hasVideo(files) {
+  return !!(files && (files["camera.bin"] || files["video.bin"]));
+}
+
+function parseVideoBin(buf) {
+  const u8 = new Uint8Array(buf);
+  const view = new DataView(buf);
+  const frames = [];
+  let i = 0;
+  while (i + 22 <= u8.length) {
+    if (u8[i] !== 0x56 || u8[i + 1] !== 0x46) {
+      let j = i + 1;
+      while (j + 1 < u8.length && !(u8[j] === 0x56 && u8[j + 1] === 0x46)) j++;
+      if (j + 1 >= u8.length) break;
+      i = j;
+      continue;
+    }
+    const sampleLo = view.getUint32(i + 6, true);
+    const sampleHi = view.getUint32(i + 10, true);
+    const sample = sampleLo + sampleHi * 4294967296;
+    const length = view.getUint32(i + 14, true);
+    const w = view.getUint16(i + 18, true);
+    const h = view.getUint16(i + 20, true);
+    if (i + 22 + length > u8.length || !(w > 0 && w <= 2048 && h > 0 && h <= 2048)) break;
+    frames.push({ sample, t: sample / FS, jpeg: u8.subarray(i + 22, i + 22 + length), w, h });
+    i += 22 + length;
+  }
+  frames.sort((a, b) => a.sample - b.sample);
+  return frames;
+}
+function parseDirections(text) {
+  const rows = [];
+  for (const line of text.split(/\r?\n/).slice(1)) {
+    if (!line.trim()) continue;
+    const p = line.split(",");
+    if (p.length < 5) continue;
+    const el = p[2] === "" ? null : +p[2];
+    rows.push({ t: +p[0], az: +p[1], el, sig: +p[3], loud: +p[4] });
+  }
+  return rows;
+}
+function revokeFrames() {
+  for (const u of state.frameUrls) URL.revokeObjectURL(u);
+  state.frameUrls = [];
+  state.frames = [];
 }
 
 async function loadTakes() {
@@ -162,81 +227,109 @@ async function loadTakes() {
     const li = document.createElement("li");
     li.dataset.take = item.take;
     const ok = processed(item.files);
-    li.innerHTML = `<div><strong>${item.take}</strong><span class="badge ${ok ? "ok" : ""}">${ok ? "processed" : "raw"}</span></div>
+    const vid = hasVideo(item.files);
+    li.innerHTML = `<div><strong>${item.take}</strong>
+      <span class="badge ${ok ? "ok" : ""}">${ok ? "processed" : "raw"}</span>
+      ${vid ? '<span class="badge">video</span>' : ""}</div>
       <div class="meta">${Object.keys(item.files || {}).length} files</div>`;
     li.onclick = () => selectTake(item.take);
     box.append(li);
   }
-  setStatus(state.takes.length + " takes · open one to review");
   $("process").disabled = false;
+  setStatus(state.takes.length + " takes · open one to review");
 }
 
 async function selectTake(name) {
   stop(true);
+  revokeFrames();
   state.take = name;
   for (const li of $("takes").children) li.classList.toggle("active", li.dataset.take === name);
   setStatus("Loading " + name + "…");
   const meta = await api("/v1/takes/" + name);
-  const files = meta.files || {};
-  if (!processed(files)) {
-    state.report = null;
-    $("report").innerHTML = `<div class="row"><div class="about">This take is not processed yet. Tap Process (needs the server process venv), or process on your Mac and upload the artifacts.</div></div>`;
-    $("caption").innerHTML = `<span class="dim">${name} has raw upload only.</span>`;
+  state.files = meta.files || {};
+  state.report = null;
+  state.captions = [];
+  state.speech = [];
+  state.dets = [];
+  state.aim = [];
+  $("cam").removeAttribute("src");
+  clearOverlay();
+
+  if (processed(state.files)) {
+    const repBuf = await downloadBlob("/v1/takes/" + name + "/noise_report.json");
+    state.report = JSON.parse(new TextDecoder().decode(repBuf));
+    state.duration = state.report.duration_s || 0;
+    state.speech = (state.report.speech_frames || []).map(([a, b]) => [a * state.report.frame_s, b * state.report.frame_s]);
+    state.aim = (state.report.aim || []).map(([s, e, az, el, sig]) =>
+      [s * state.report.frame_s, e * state.report.frame_s, az, el, sig]);
+    paintReport();
+    paintAim();
+    try {
+      const capsBuf = await downloadBlob("/v1/takes/" + name + "/captions.json");
+      state.captions = (JSON.parse(new TextDecoder().decode(capsBuf)).captions) || [];
+    } catch (_) {}
+    try {
+      const png = await downloadBlob("/v1/takes/" + name + "/spectrogram.png");
+      const url = URL.createObjectURL(new Blob([png], { type: "image/png" }));
+      $("specwrap").innerHTML = "";
+      const img = document.createElement("img");
+      img.alt = "Spectrogram";
+      img.src = url;
+      $("specwrap").append(img);
+    } catch (_) {
+      $("specwrap").innerHTML = `<span class="dim" style="color:#8b949e;padding:8px">No spectrogram.png</span>`;
+    }
+    if (state.files["directions.csv"]) {
+      try {
+        const csv = new TextDecoder().decode(await downloadBlob("/v1/takes/" + name + "/directions.csv"));
+        state.dets = parseDirections(csv);
+      } catch (_) {}
+    }
+    const sel = $("version");
+    sel.replaceChildren();
+    for (const row of state.report.rows || []) {
+      const opt = document.createElement("option");
+      opt.value = row.file;
+      opt.textContent = row.name;
+      sel.append(opt);
+    }
+    sel.disabled = false;
+    const prefer = state.report.transcript_from || "voice_focus.wav";
+    sel.value = prefer;
+    sel.onchange = () => loadVersion(name, sel.value);
+    await loadVersion(name, sel.value);
+  } else {
+    $("report").innerHTML = `<div class="row"><div class="about">Not processed yet. Tap Process for 6/8-mic takes, or listen to the raw upload.</div></div>`;
     $("aim").textContent = "—";
-    $("specwrap").innerHTML = `<span class="dim" style="color:#8b949e;padding:8px">No spectrogram until Process.</span>`;
+    $("specwrap").innerHTML = `<span class="dim" style="color:#8b949e;padding:8px">Spectrogram after Process.</span>`;
     $("version").replaceChildren();
     $("version").disabled = true;
-    $("play").disabled = true;
-    // still allow listening to raw multi-channel as mono left? skip — use audio_00 if present via decode
-    if (files["audio_00.wav"]) {
-      await loadVersion(name, "audio_00.wav", true);
-      setStatus(name + " · raw upload (not processed)");
-    } else setStatus(name + " · nothing to play", true);
-    return;
+    if (state.files["audio_00.wav"]) await loadVersion(name, "audio_00.wav", true);
+    else { $("play").disabled = true; setStatus(name + " · nothing to play", true); }
   }
-  const repBuf = await downloadBlob("/v1/takes/" + name + "/noise_report.json");
-  state.report = JSON.parse(new TextDecoder().decode(repBuf));
-  state.duration = state.report.duration_s || 0;
-  state.speech = (state.report.speech_frames || []).map(([a, b]) => [a * state.report.frame_s, b * state.report.frame_s]);
-  paintReport();
-  paintAim();
-  try {
-    const capsBuf = await downloadBlob("/v1/takes/" + name + "/captions.json");
-    const cj = JSON.parse(new TextDecoder().decode(capsBuf));
-    state.captions = cj.captions || [];
-  } catch (_) { state.captions = []; }
-  try {
-    const png = await downloadBlob("/v1/takes/" + name + "/spectrogram.png");
-    const url = URL.createObjectURL(new Blob([png], { type: "image/png" }));
-    $("specwrap").innerHTML = "";
-    const img = document.createElement("img");
-    img.alt = "Spectrogram";
-    img.src = url;
-    $("specwrap").append(img);
-  } catch (_) {
-    $("specwrap").innerHTML = `<span class="dim" style="color:#8b949e;padding:8px">No spectrogram.png</span>`;
+
+  const vidName = state.files["camera.bin"] ? "camera.bin" : (state.files["video.bin"] ? "video.bin" : null);
+  if (vidName) {
+    setStatus("Loading camera " + vidName + "…");
+    try {
+      const buf = await downloadBlob("/v1/takes/" + name + "/" + vidName);
+      state.frames = parseVideoBin(buf);
+      state.frameUrls = state.frames.map((f) => URL.createObjectURL(new Blob([f.jpeg], { type: "image/jpeg" })));
+      setStatus(name + " · " + state.frames.length + " camera frames");
+    } catch (e) {
+      setStatus(name + " · camera failed: " + e.message, true);
+    }
   }
-  const sel = $("version");
-  sel.replaceChildren();
-  for (const row of state.report.rows || []) {
-    const opt = document.createElement("option");
-    opt.value = row.file;
-    opt.textContent = row.name;
-    sel.append(opt);
-  }
-  sel.disabled = false;
-  const prefer = state.report.transcript_from || "voice_focus.wav";
-  sel.value = prefer;
-  sel.onchange = () => loadVersion(name, sel.value);
-  await loadVersion(name, sel.value);
-  setStatus(name + " · " + (state.report.rows?.length || 0) + " versions");
+  showFrame(0);
   drawTimeline();
   tickCaption(0);
+  if (!vidName) setStatus(name + (processed(state.files) ? " · processed" : " · raw (no video)"));
 }
 
 function paintReport() {
   const box = $("report");
   box.replaceChildren();
+  if (!state.report) return;
   for (const row of state.report.rows || []) {
     const div = document.createElement("div");
     div.className = "row";
@@ -245,19 +338,16 @@ function paintReport() {
     div.innerHTML = `<div class="name">${row.name}</div>
       <div class="about">${row.about || ""}</div>
       <div class="nums">V/N ${row.voice_to_noise_db?.toFixed?.(1) ?? "—"} dB · vs raw <b>${better >= 0 ? "+" : ""}${Number(better).toFixed(1)} dB</b></div>`;
-    div.onclick = () => {
-      $("version").value = row.file;
-      loadVersion(state.take, row.file);
-    };
+    div.onclick = () => { $("version").value = row.file; loadVersion(state.take, row.file); };
     box.append(div);
   }
 }
 function paintAim() {
-  const aim = state.report.aim || [];
+  const aim = state.report?.aim || [];
   if (!aim.length) { $("aim").textContent = "No talker track."; return; }
-  $("aim").innerHTML = aim.map(([s, e, az, el]) => {
-    const a = Number(az), side = Math.abs(a) < 8 ? "ahead" : (a > 0 ? Math.abs(a).toFixed(0) + "° left" : Math.abs(a).toFixed(0) + "° right");
-    return `${fmt(s * state.report.frame_s)}–${fmt(e * state.report.frame_s)} · ${side}`;
+  const fs = state.report.frame_s;
+  $("aim").innerHTML = aim.map(([s, e, az]) => {
+    return `${fmt(s * fs)}–${fmt(e * fs)} · ${side(az)}`;
   }).join("<br>");
 }
 function markActiveVersion(file) {
@@ -272,31 +362,20 @@ async function loadVersion(take, file, rawFallback) {
   const buf = await downloadBlob("/v1/takes/" + take + "/" + file);
   const ctx = state.ctx || new (window.AudioContext || window.webkitAudioContext)();
   state.ctx = ctx;
-  let audioBuf;
-  try {
-    audioBuf = await ctx.decodeAudioData(buf.slice(0));
-  } catch (e) {
-    setStatus("Could not decode " + file, true);
-    throw e;
-  }
-  // multi-channel raw: mix to mono for listening
-  if (audioBuf.numberOfChannels > 1 && (rawFallback || file.startsWith("raw_") && file.includes("mic"))) {
+  let audioBuf = await ctx.decodeAudioData(buf.slice(0));
+  if (audioBuf.numberOfChannels > 1 && (rawFallback || /^raw_[68]mic\.wav$/.test(file) || file === "audio_00.wav")) {
     const mono = ctx.createBuffer(1, audioBuf.length, audioBuf.sampleRate);
     const out = mono.getChannelData(0);
-    const chans = audioBuf.numberOfChannels;
-    const tmp = [];
+    const chans = audioBuf.numberOfChannels, tmp = [];
     for (let c = 0; c < chans; c++) tmp.push(audioBuf.getChannelData(c));
     for (let i = 0; i < out.length; i++) {
-      let s = 0;
-      for (let c = 0; c < chans; c++) s += tmp[c][i];
+      let s = 0; for (let c = 0; c < chans; c++) s += tmp[c][i];
       out[i] = s / chans;
     }
     audioBuf = mono;
   }
-  // listen shaping: auto volume + optional tap cut (approx of desktop listen_level)
-  const shaped = shapeListen(audioBuf, state.speech, $("auto").checked, +$("boost").value, $("taps").checked);
-  state.audioBuf = shaped;
-  state.duration = shaped.duration;
+  state.audioBuf = shapeListen(audioBuf, state.speech, $("auto").checked, +$("boost").value, $("taps").checked);
+  state.duration = state.audioBuf.duration;
   state.offset = 0;
   $("play").disabled = false;
   $("play").textContent = "Play";
@@ -312,7 +391,7 @@ function shapeListen(audioBuf, speech, auto, boostDb, taps) {
   let mean = 0;
   for (let i = 0; i < src.length; i++) mean += src[i];
   mean /= src.length || 1;
-  for (let i = 0; i < src.length; i++) x[i] = (src[i] - mean) * 32768; // int16-ish domain like desktop
+  for (let i = 0; i < src.length; i++) x[i] = (src[i] - mean) * 32768;
   const blk = 16, nb = Math.floor(x.length / blk);
   if (nb < 10) {
     const out = ctx.createBuffer(1, audioBuf.length, audioBuf.sampleRate);
@@ -330,10 +409,8 @@ function shapeListen(audioBuf, speech, auto, boostDb, taps) {
     const a = Math.max(0, Math.floor(s * 1000)), b = Math.min(nb, Math.ceil(e * 1000));
     for (let i = a; i < b; i++) inSpeech[i] = 1;
   }
-  // rough voice level in dBFS
   const nf = Math.floor(x.length / 800);
-  const lv = [];
-  const speechF = [];
+  const lv = [], speechF = [];
   for (let i = 0; i < nf; i++) {
     let e = 0;
     for (let j = 0; j < 800; j++) e += x[i * 800 + j] * x[i * 800 + j];
@@ -348,7 +425,7 @@ function shapeListen(audioBuf, speech, auto, boostDb, taps) {
     const use = vals.length >= 20 ? vals : lv.filter((v) => v > median(lv));
     use.sort((a, b) => a - b);
     const p90 = use[Math.floor(use.length * 0.9)] ?? -40;
-    gainDb += (-16 - p90); // LOUD_VOICE_DB ~ -16
+    gainDb += (-16 - p90);
   }
   const g = Math.pow(10, gainDb / 20);
   const need = new Float32Array(nb);
@@ -368,15 +445,9 @@ function shapeListen(audioBuf, speech, auto, boostDb, taps) {
   const gain = new Float32Array(nb);
   const rel = Math.exp(-1 / 60);
   let cur = 1;
-  for (let i = 0; i < nb; i++) {
-    cur = Math.min(need[i], 1 - (1 - cur) * rel);
-    gain[i] = cur;
-  }
+  for (let i = 0; i < nb; i++) { cur = Math.min(need[i], 1 - (1 - cur) * rel); gain[i] = cur; }
   const y = new Float32Array(x.length);
-  for (let i = 0; i < nb * blk; i++) {
-    const gi = gain[Math.floor(i / blk)] * g;
-    y[i] = Math.max(-1, Math.min(1, (x[i] * gi) / 32768));
-  }
+  for (let i = 0; i < nb * blk; i++) y[i] = Math.max(-1, Math.min(1, (x[i] * gain[Math.floor(i / blk)] * g) / 32768));
   for (let i = nb * blk; i < y.length; i++) y[i] = Math.max(-1, Math.min(1, (x[i] * g) / 32768));
   const out = ctx.createBuffer(1, y.length, audioBuf.sampleRate);
   out.copyToChannel(y, 0);
@@ -419,6 +490,7 @@ function play() {
       $("play").textContent = "Play";
       updateClock(state.duration);
       drawTimeline();
+      showFrame(state.duration);
     }
   };
   state.source = src;
@@ -429,7 +501,7 @@ function play() {
   if (state.ctx.state === "suspended") state.ctx.resume();
 }
 function togglePlay() {
-  if (state.playing) { stop(false); updateClock(state.offset); drawTimeline(); }
+  if (state.playing) { stop(false); updateClock(state.offset); drawTimeline(); showFrame(state.offset); }
   else play();
 }
 function seek(t) {
@@ -438,58 +510,241 @@ function seek(t) {
   state.offset = Math.max(0, Math.min(state.duration, t));
   updateClock(state.offset);
   tickCaption(state.offset);
+  showFrame(state.offset);
   drawTimeline();
   if (playing) play();
 }
-function updateClock(t) {
-  $("clock").textContent = fmt(t) + " / " + fmt(state.duration);
-}
+function updateClock(t) { $("clock").textContent = fmt(t) + " / " + fmt(state.duration); }
 function tickCaption(t) {
+  if (!$("subs").checked) { $("caption").innerHTML = `<span class="dim">Subtitles off</span>`; return; }
   const caps = state.captions;
   if (!caps.length) {
-    $("caption").innerHTML = state.report ? `<span class="dim">No captions for this take.</span>` : $("caption").innerHTML;
+    $("caption").innerHTML = `<span class="dim">${state.report ? "No captions." : "—"}</span>`;
     return;
   }
   let cur = null;
   for (const c of caps) {
-    const s = c[0], e = c[1], text = c[2], az = c[3];
-    if (s <= t && t <= e) { cur = { s, e, text, az }; break; }
+    if (c[0] <= t && t <= c[1]) { cur = c; break; }
   }
-  if (!cur) {
-    $("caption").innerHTML = `<span class="dim">…</span>`;
+  if (!cur) { $("caption").innerHTML = `<span class="dim">…</span>`; return; }
+  const sideTxt = cur[3] == null ? "" : " · " + side(cur[3]);
+  $("caption").innerHTML = `<strong>${cur[2]}</strong><span class="dim">${sideTxt}</span>`;
+}
+
+function frameIndexAt(t) {
+  const fr = state.frames;
+  if (!fr.length) return -1;
+  let lo = 0, hi = fr.length - 1, ans = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (fr[mid].t <= t) { ans = mid; lo = mid + 1; }
+    else hi = mid - 1;
+  }
+  return ans;
+}
+function showFrame(t) {
+  const i = frameIndexAt(t);
+  const img = $("cam");
+  if (i < 0) {
+    img.removeAttribute("src");
+    clearOverlay();
     return;
   }
-  const side = cur.az == null ? "" : (Math.abs(cur.az) < 8 ? " · ahead" : (cur.az > 0 ? ` · ${Math.abs(cur.az).toFixed(0)}° left` : ` · ${Math.abs(cur.az).toFixed(0)}° right`));
-  $("caption").innerHTML = `<strong>${cur.text}</strong><span class="dim">${side}</span>`;
+  const url = state.frameUrls[i];
+  if (img.dataset.i !== String(i)) {
+    img.dataset.i = String(i);
+    img.onload = () => { layoutPic(); drawOverlay(t); };
+    img.src = url;
+  } else {
+    layoutPic();
+    drawOverlay(t);
+  }
 }
+function layoutPic() {
+  const img = $("cam"), ov = $("overlay"), stage = $("camstage");
+  const w = img.clientWidth || img.naturalWidth || 320;
+  const h = img.clientHeight || img.naturalHeight || 240;
+  stage.style.width = w + "px";
+  stage.style.height = h + "px";
+  ov.width = w * devicePixelRatio;
+  ov.height = h * devicePixelRatio;
+  ov.style.width = w + "px";
+  ov.style.height = h + "px";
+  state.pic = { left: 0, top: 0, width: w, height: h };
+}
+function clearOverlay() {
+  const ov = $("overlay");
+  const g = ov.getContext("2d");
+  if (!g || !ov.width) return;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, ov.width, ov.height);
+}
+function drawOverlay(t) {
+  const ov = $("overlay");
+  const g = ov.getContext("2d");
+  if (!g) return;
+  g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  const pic = state.pic;
+  g.clearRect(0, 0, pic.width || ov.width, pic.height || ov.height);
+  if (!pic.width || !pic.height) return;
+  applyCamTransform();
+  if (!$("dirs").checked) {
+    drawSubs(g, pic, t);
+    return;
+  }
+  const hfov = +$("hfov").value || 60;
+  const thr = +$("thr").value;
+  const aimOff = +$("aimoff").value || 0;
+  const f = pic.width / 2 / Math.tan((hfov / 2) * Math.PI / 180);
+  const xOf = (rel) => pic.left + pic.width / 2 - f * Math.tan(Math.max(-89, Math.min(89, rel)) * Math.PI / 180);
+  const yOf = (el) => pic.top + pic.height / 2 - f * Math.tan(Math.max(-80, Math.min(80, el || 0)) * Math.PI / 180);
+  for (const d of state.dets) {
+    if (t - d.t > HOLD_S || d.t > t) continue;
+    if (d.loud < thr) continue;
+    const fade = 1 - (t - d.t) / HOLD_S;
+    const rel = wrap(d.az - aimOff); // + = left in vest convention
+    if (Math.abs(rel) > hfov / 2) continue;
+    const x = xOf(rel);
+    g.strokeStyle = `rgba(255,243,214,${fade})`;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(x, pic.top);
+    g.lineTo(x, pic.top + pic.height);
+    g.stroke();
+    if (d.el != null) {
+      g.strokeStyle = d.loud > 30 ? `rgba(255,123,114,${fade})` : `rgba(255,166,87,${fade})`;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(x, yOf(d.el), 10, 0, Math.PI * 2);
+      g.stroke();
+    }
+  }
+  const a = aimAt(t);
+  if (a) {
+    const [az0, el, sig] = a;
+    const az = wrap(az0 - aimOff);
+    if (Math.abs(az) <= hfov / 2) {
+      const x = xOf(az), y = yOf(el);
+      const hw = Math.max(16, Math.abs(xOf(az + sig) - xOf(az - sig)) / 2);
+      g.fillStyle = "rgba(88,166,255,0.18)";
+      g.beginPath(); g.arc(x, y, hw, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#58a6ff";
+      g.lineWidth = 3;
+      g.beginPath(); g.arc(x, y, 16, 0, Math.PI * 2); g.stroke();
+      tag(g, pic, x + 20, y - 28, `talker · ${side(az)}`, "#58a6ff");
+    } else {
+      const onLeft = az > 0;
+      tag(g, pic, onLeft ? pic.left + 8 : pic.left + pic.width - 8, pic.top + pic.height / 2,
+        (onLeft ? "◀ " : "") + "talker " + side(az) + (onLeft ? "" : " ▶"), "#58a6ff", !onLeft);
+    }
+  }
+  drawSubs(g, pic, t);
+}
+function aimAt(t) {
+  for (const [s, e, az, el, sig] of state.aim) {
+    if (s - 0.2 <= t && t <= e + 0.4) return [az, el, sig];
+  }
+  return null;
+}
+function tag(g, pic, x, y, text, color, right) {
+  g.font = "bold 12px -apple-system, system-ui, sans-serif";
+  const w = g.measureText(text).width + 14;
+  let tx = right ? x - w : x;
+  tx = Math.min(Math.max(tx, pic.left + 4), pic.left + pic.width - w - 4);
+  y = Math.min(Math.max(y, pic.top + 4), pic.top + pic.height - 28);
+  g.fillStyle = "rgba(13,17,23,0.85)";
+  g.strokeStyle = color;
+  g.lineWidth = 2;
+  roundRect(g, tx, y, w, 24, 6);
+  g.fill(); g.stroke();
+  g.fillStyle = "#e6edf3";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, tx + w / 2, y + 12);
+}
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function drawSubs(g, pic, t) {
+  if (!$("subs").checked) return;
+  const lines = [];
+  for (const c of state.captions) {
+    if (c[0] <= t && t <= c[1] + 2) lines.push(c[2]);
+  }
+  const show = lines.slice(-2);
+  if (!show.length) return;
+  g.font = `bold ${Math.max(14, Math.floor(pic.width / 28))}px -apple-system, system-ui, sans-serif`;
+  const width = pic.width * 0.92;
+  const pad = 8;
+  let total = pad;
+  const heights = show.map((s) => {
+    // crude wrap height estimate
+    const words = s.split(" "), lines2 = [];
+    let line = "";
+    for (const w of words) {
+      const trial = line ? line + " " + w : w;
+      if (g.measureText(trial).width > width) { if (line) lines2.push(line); line = w; }
+      else line = trial;
+    }
+    if (line) lines2.push(line);
+    return { lines2, h: lines2.length * 22 };
+  });
+  total += heights.reduce((a, h) => a + h.h + pad, 0);
+  let y = pic.top + pic.height - 12 - total;
+  g.fillStyle = "rgba(0,0,0,0.7)";
+  roundRect(g, pic.left + pic.width / 2 - width / 2 - 8, y, width + 16, total, 8);
+  g.fill();
+  y += pad;
+  g.fillStyle = "#e6edf3";
+  g.textAlign = "center";
+  g.textBaseline = "top";
+  for (const block of heights) {
+    for (const ln of block.lines2) {
+      g.fillText(ln, pic.left + pic.width / 2, y);
+      y += 22;
+    }
+    y += pad;
+  }
+}
+function applyCamTransform() {
+  const stage = $("camstage");
+  const rot = +$("rotate").value;
+  const mir = $("mirror").checked;
+  stage.style.transform = `rotate(${rot}deg) scaleX(${mir ? -1 : 1})`;
+}
+
 function drawTimeline() {
   const c = $("timeline");
   const w = c.clientWidth || c.parentElement.clientWidth || 600;
   c.width = w * devicePixelRatio;
-  c.height = 64 * devicePixelRatio;
+  c.height = 56 * devicePixelRatio;
   c.style.width = w + "px";
   const g = c.getContext("2d");
   g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   g.fillStyle = "#010409";
-  g.fillRect(0, 0, w, 64);
+  g.fillRect(0, 0, w, 56);
   const dur = state.duration || 1;
   const xs = (t) => t / dur * w;
   if (state.speech) {
     g.fillStyle = "#1f6feb55";
-    for (const [s, e] of state.speech) g.fillRect(xs(s), 8, Math.max(1, xs(e) - xs(s)), 48);
+    for (const [s, e] of state.speech) g.fillRect(xs(s), 8, Math.max(1, xs(e) - xs(s)), 40);
   }
   const t = currentTime();
   g.strokeStyle = "#e6edf3";
-  g.beginPath();
-  g.moveTo(xs(t), 0);
-  g.lineTo(xs(t), 64);
-  g.stroke();
+  g.beginPath(); g.moveTo(xs(t), 0); g.lineTo(xs(t), 56); g.stroke();
 }
 function loop() {
   if (state.playing) {
     const t = currentTime();
     updateClock(t);
     tickCaption(t);
+    showFrame(t);
     drawTimeline();
   }
   requestAnimationFrame(loop);
@@ -502,9 +757,17 @@ $("timeline").onclick = (e) => {
   seek(((e.clientX - r.left) / r.width) * (state.duration || 0));
 };
 $("boost").oninput = () => { $("boostv").textContent = $("boost").value + " dB"; };
+$("thr").oninput = () => { $("thrv").textContent = $("thr").value; drawOverlay(currentTime()); };
 $("boost").onchange = $("auto").onchange = $("taps").onchange = async () => {
-  if (state.take && state.version) await loadVersion(state.take, state.version);
+  if (state.take && state.version) await loadVersion(state.take, state.version, state.version === "audio_00.wav");
 };
+$("subs").onchange = $("dirs").onchange = $("mirror").onchange = $("rotate").onchange = $("hfov").onchange = $("aimoff").onchange = () => {
+  applyCamTransform();
+  layoutPic();
+  drawOverlay(currentTime());
+  tickCaption(currentTime());
+};
+window.addEventListener("resize", () => { layoutPic(); drawOverlay(currentTime()); drawTimeline(); });
 $("refresh").onclick = () => loadTakes().catch((e) => setStatus(e.message, true));
 $("process").onclick = async () => {
   if (!state.take) { setStatus("Pick a take first.", true); return; }
@@ -521,7 +784,7 @@ $("process").onclick = async () => {
   }
 };
 async function pollJob(id) {
-  for (let i = 0; i < 600; i++) {
+  for (let i = 0; i < 900; i++) {
     await new Promise((r) => setTimeout(r, 2000));
     try {
       const j = await api("/v1/jobs/" + id);

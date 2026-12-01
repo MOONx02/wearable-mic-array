@@ -62,12 +62,19 @@ ROOT = Path(os.environ.get("VEST_TAKES_DIR", "/var/lib/vest-takes"))
 PORT = int(os.environ.get("VEST_TAKES_PORT", "8780"))
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "vest_takes_web"
+# Optional: serve review.html from this URL so UI updates without re-copying files.
+# Default pulls the repo copy from GitHub; set VEST_REVIEW_URL= to disable.
+REVIEW_URL = os.environ.get(
+    "VEST_REVIEW_URL",
+    "https://raw.githubusercontent.com/MOONx02/wearable-mic-array/main/esp32s3/tools/vest_takes_web/review.html",
+).strip()
 PROCESS_PY = os.environ.get("VEST_PROCESS_PY", "").strip()
 PROCESS_DIR = Path(os.environ.get("VEST_PROCESS_DIR", str(HERE.parent)))
 _locks: dict[str, threading.Lock] = {}
 _locks_guard = threading.Lock()
 _jobs: dict[str, dict] = {}
 _jobs_guard = threading.Lock()
+_review_cache: dict = {"at": 0.0, "body": b""}
 
 
 def token() -> str:
@@ -108,9 +115,28 @@ def content_type(name: str) -> str:
 
 
 def review_html() -> bytes:
+    import time
+    import urllib.request
+
+    if REVIEW_URL:
+        now = time.time()
+        if _review_cache["body"] and now - float(_review_cache["at"]) < 60:
+            return _review_cache["body"]  # type: ignore[return-value]
+        try:
+            req = urllib.request.Request(REVIEW_URL, headers={"User-Agent": "vest-takes-review/1"})
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                body = resp.read()
+            if b"Vest Review" in body and len(body) > 1000:
+                _review_cache["at"] = now
+                _review_cache["body"] = body
+                return body
+        except Exception:
+            pass
     path = WEB / "review.html"
     if path.is_file():
         return path.read_bytes()
+    if _review_cache["body"]:
+        return _review_cache["body"]  # type: ignore[return-value]
     return b"<h1>Vest Review</h1><p>review.html missing on the server.</p>"
 
 
