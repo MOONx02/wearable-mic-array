@@ -43,8 +43,19 @@
   .options input[type=number] { width: 56px; background: #21262d; color: var(--ink); border: 1px solid var(--edge); border-radius: 6px; padding: 4px 6px; font: inherit; }
   #clock { font-variant-numeric: tabular-nums; color: var(--dim); min-width: 96px; }
   #timeline { width: 100%; height: 56px; display: block; background: #010409; cursor: pointer; border-bottom: 1px solid var(--edge); }
-  #caption { min-height: 2.6em; padding: 8px 14px; border-bottom: 1px solid var(--edge); line-height: 1.4; }
+  #caption {
+    margin: 0 12px 10px;
+    min-height: 3.2em;
+    padding: 12px 14px;
+    border: 1px solid var(--edge);
+    border-radius: 8px;
+    background: var(--panel);
+    line-height: 1.45;
+    font-size: 15px;
+  }
+  #caption .label { display: block; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
   #caption .dim { color: var(--dim); }
+  #caption .side { color: var(--dim); font-size: 13px; }
   #specwrap { flex: 0.7; min-height: 80px; overflow: auto; padding: 8px; background: #010409; border-bottom: 1px solid var(--edge); }
   #specwrap img { max-width: 100%; display: block; border-radius: 6px; }
   #report .row { padding: 9px 12px; border-bottom: 1px solid var(--edge); cursor: pointer; }
@@ -101,8 +112,8 @@
       <label title="Rotate the direction overlay so 0° matches camera centre (vest Aim / Set centre)">Aim <input id="aimoff" type="number" min="-180" max="180" step="1" value="0">°</label>
       <label title="Only show direction marks at least this loud (dB over quiet, as stored)">Threshold <input id="thr" type="range" min="0" max="40" step="1" value="12"> <span id="thrv">12</span></label>
     </div>
+    <div id="caption"><span class="label">Subtitles</span><span class="dim">Pick a take to review.</span></div>
     <canvas id="timeline" height="56"></canvas>
-    <div id="caption"><span class="dim">Pick a take to review.</span></div>
     <div id="specwrap"><span class="dim" style="color:#8b949e;padding:8px">Spectrogram after Process.</span></div>
   </div>
   <div class="panel">
@@ -516,19 +527,20 @@ function seek(t) {
 }
 function updateClock(t) { $("clock").textContent = fmt(t) + " / " + fmt(state.duration); }
 function tickCaption(t) {
-  if (!$("subs").checked) { $("caption").innerHTML = `<span class="dim">Subtitles off</span>`; return; }
+  const box = (body) => { $("caption").innerHTML = `<span class="label">Subtitles</span>${body}`; };
+  if (!$("subs").checked) { box(`<span class="dim">Subtitles off</span>`); return; }
   const caps = state.captions;
   if (!caps.length) {
-    $("caption").innerHTML = `<span class="dim">${state.report ? "No captions." : "—"}</span>`;
+    box(`<span class="dim">${state.report ? "No captions." : "—"}</span>`);
     return;
   }
   let cur = null;
   for (const c of caps) {
     if (c[0] <= t && t <= c[1]) { cur = c; break; }
   }
-  if (!cur) { $("caption").innerHTML = `<span class="dim">…</span>`; return; }
-  const sideTxt = cur[3] == null ? "" : " · " + side(cur[3]);
-  $("caption").innerHTML = `<strong>${cur[2]}</strong><span class="dim">${sideTxt}</span>`;
+  if (!cur) { box(`<span class="dim">…</span>`); return; }
+  const sideTxt = cur[3] == null ? "" : ` <span class="side">· ${side(cur[3])}</span>`;
+  box(`<strong>${cur[2]}</strong>${sideTxt}`);
 }
 
 function frameIndexAt(t) {
@@ -588,10 +600,7 @@ function drawOverlay(t) {
   g.clearRect(0, 0, pic.width || ov.width, pic.height || ov.height);
   if (!pic.width || !pic.height) return;
   applyCamTransform();
-  if (!$("dirs").checked) {
-    drawSubs(g, pic, t);
-    return;
-  }
+  if (!$("dirs").checked) return;
   const hfov = +$("hfov").value || 60;
   const thr = +$("thr").value;
   const aimOff = +$("aimoff").value || 0;
@@ -638,7 +647,6 @@ function drawOverlay(t) {
         (onLeft ? "◀ " : "") + "talker " + side(az) + (onLeft ? "" : " ▶"), "#58a6ff", !onLeft);
     }
   }
-  drawSubs(g, pic, t);
 }
 function aimAt(t) {
   for (const [s, e, az, el, sig] of state.aim) {
@@ -670,47 +678,6 @@ function roundRect(g, x, y, w, h, r) {
   g.arcTo(x, y + h, x, y, r);
   g.arcTo(x, y, x + w, y, r);
   g.closePath();
-}
-function drawSubs(g, pic, t) {
-  if (!$("subs").checked) return;
-  const lines = [];
-  for (const c of state.captions) {
-    if (c[0] <= t && t <= c[1] + 2) lines.push(c[2]);
-  }
-  const show = lines.slice(-2);
-  if (!show.length) return;
-  g.font = `bold ${Math.max(14, Math.floor(pic.width / 28))}px -apple-system, system-ui, sans-serif`;
-  const width = pic.width * 0.92;
-  const pad = 8;
-  let total = pad;
-  const heights = show.map((s) => {
-    // crude wrap height estimate
-    const words = s.split(" "), lines2 = [];
-    let line = "";
-    for (const w of words) {
-      const trial = line ? line + " " + w : w;
-      if (g.measureText(trial).width > width) { if (line) lines2.push(line); line = w; }
-      else line = trial;
-    }
-    if (line) lines2.push(line);
-    return { lines2, h: lines2.length * 22 };
-  });
-  total += heights.reduce((a, h) => a + h.h + pad, 0);
-  let y = pic.top + pic.height - 12 - total;
-  g.fillStyle = "rgba(0,0,0,0.7)";
-  roundRect(g, pic.left + pic.width / 2 - width / 2 - 8, y, width + 16, total, 8);
-  g.fill();
-  y += pad;
-  g.fillStyle = "#e6edf3";
-  g.textAlign = "center";
-  g.textBaseline = "top";
-  for (const block of heights) {
-    for (const ln of block.lines2) {
-      g.fillText(ln, pic.left + pic.width / 2, y);
-      y += 22;
-    }
-    y += pad;
-  }
 }
 function applyCamTransform() {
   const stage = $("camstage");
