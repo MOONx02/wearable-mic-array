@@ -5,8 +5,12 @@ and the board's camera stream to a laptop, which works out where sounds come fro
 that direction on the live video, pulls the wearer's or a talker's voice out of background
 noise, and writes live captions, all without the internet.
 
-It started as a 2-mic bench rig, is working today with 4 mics and a camera, and is being
-grown to an 8-mic array around the torso for full 360° direction finding.
+It started as a 2-mic bench rig, then a 4-mic line with a camera. The vest worn now is
+**eight mics** ([`cam_mic_vest8`](esp32s3/cam_mic_vest8/cam_mic_vest8.ino) v9): six on the
+chest plate (a row of four, plus a pair 60 mm above the inner two) and two on the back
+plate. The board records every mic to microSD. Three presses of the record button upload
+finished takes over Wi-Fi, then turn the radio off so it does not click into the mics.
+A tablet in Chrome does 360° direction, voice focus, offline captions and Find mode over USB.
 
 ![Live viewer: camera picture, sound direction, captions and transcript](esp32s3/docs/captions_demo.png)
 
@@ -58,20 +62,18 @@ browser version. See [`hud/`](hud/).
 
 Details, method and before/after spectrograms: [`esp32s3/README.md`](esp32s3/README.md#measured-results).
 
-## Roadmap: from 4 mics to 8
+## Where the project is
 
 - [x] **2-mic bench rig**: left/right direction from one mic pair.
-- [x] **4 mics + camera**: direction overlay on video, voice focus, live captions.
-- [x] **Recording**: button-triggered microSD takes and the laptop processing pipeline.
-- [x] **8-channel firmware** on the vest pinout (clock D0; data D1, D3, D4, D5) with camera and SD.
-- [x] **Mic bring-up tooling**: tap-test each mic, catch dead or stuck data lines.
-- [ ] **Now: 5-mic 2-D array** (4 front + 1 rear centre) with the 360° app, validating directions and calibration on real hardware.
-- [ ] **6 mics**: replace the two faulty mics, giving 4 front + 2 back.
-- [ ] **8 mics**: add the two shoulder mics ([wiring](docs/planning/eight-mic-wiring.md)), measure the real mic positions, calibrate per-mic delays.
-- [ ] **Voice focus and captions on the full array**, steering the beam in 360°.
-- [x] **Tablet display**: the 360° view in Chrome on an Android tablet over USB, instead of a laptop.
-- [ ] **Untethered**: Wi-Fi audio/take upload, battery power, vest firmware tasks (beam, loud-event alerts, push-to-talk) from [`vest_rtos_skeleton`](esp32s3/vest_rtos_skeleton/vest_rtos_skeleton.ino).
-- [ ] **On the vest**: harness, enclosure, and the HUD running on real recordings.
+- [x] **4 mics + camera**: direction overlay on video, voice focus, live captions. The fan-test numbers above are from this rig.
+- [x] **Recording**: button-triggered microSD takes and the laptop processing pipeline (`tools/sd_import.py`, `tools/vest6_process.py`, `tools/vest6_review.py`).
+- [x] **6-mic chest plate** (`cam_mic_vest6`): a row of four plus a pair 60 mm up, so the array has elevation as well as azimuth.
+- [x] **8-mic vest** (`cam_mic_vest8` v9). The board's status line is `layout vest8 · D1 inner, D3 outer, D4 top, D5 back`. Positions stored on the card put the back pair 220 mm behind the chest row. Rear angles drive four haptic taps on the matching side (D6 left, D7 right).
+- [x] **Tablet app** ([live](https://moonx02.github.io/wearable-mic-array/app/)): 360° view, voice focus, offline captions, Find mode, haptics, calibrate, a direction test, and cloud upload of finished takes. Guide: [`docs/FIND_MODE.md`](docs/FIND_MODE.md).
+- [x] **Web review** of an uploaded take: camera, subtitles under the frame, and the noise report (`esp32s3/tools/vest_takes_web/`).
+- [ ] **Worn geometry is still nominal.** The laptop viewer uses a 150 mm chest-to-back depth; the firmware writes 220 mm; the tablet's 4+4 preset uses a 100 mm rise. Those need a measurement on the wearer, plus per-mic delay calibration.
+- [ ] **Layout menu has to match the plates.** The tablet app also has a mirrored 4+4 preset (`vest4x4`: four mics on the chest, four on the back, 100 mm rise) and opens on that preset. The firmware still reports `layout vest8` (D1 is the chest inner pair, not a back pair). The page will not switch a saved 4+4 choice when the board says vest8. Pick the layout that matches the plates that are wired.
+- [ ] **Untethered live use.** Upload of a finished take works. Live audio is still the USB cable. Battery, harness and the HUD on real recordings are not done.
 
 ## Repository layout
 
@@ -102,17 +104,20 @@ Firmware (Arduino ESP32 core, `arduino-cli`):
 ```bash
 cd esp32s3
 FQBN=esp32:esp32:XIAO_ESP32S3:PSRAM=opi,CDCOnBoot=cdc
-arduino-cli compile --fqbn $FQBN cam_mic_record8
-arduino-cli upload  --fqbn $FQBN -p <port> cam_mic_record8
+arduino-cli compile --fqbn $FQBN cam_mic_vest8
+arduino-cli upload  --fqbn $FQBN -p <port> cam_mic_vest8
 ```
+
+`tools/build_vest8.sh` builds that sketch and copies the image the browser updater flashes.
 
 Laptop (Python 3 with numpy, pyserial and PySide6):
 
 ```bash
 cd esp32s3
-python3 mic_camera_view360.py --geometry array_5mic_rear_centre.json   # 360° direction + camera
-python3 mic_camera_view360.py --demo                                   # no board needed
-python3 mic_caption_view.py                                            # 4-mic voice focus + captions
+python3 mic_camera_view360.py                 # 360° direction + camera, layout vest8
+python3 mic_camera_view360.py --layout vest6  # chest plate only
+python3 mic_camera_view360.py --demo          # no board needed
+python3 mic_caption_view.py                   # 4-mic bench: voice focus + captions
 ```
 
 Tablet: plug the board into an Android tablet, open

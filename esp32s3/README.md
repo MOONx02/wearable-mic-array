@@ -1,7 +1,16 @@
 # ESP32-S3 mic array + camera: sound direction, voice focus and offline captions
 
-A XIAO ESP32-S3 Sense with four PDM microphones and its camera, streaming over one USB
-cable to a laptop. The laptop:
+**This write-up is the 4-mic bench array** (one straight line, left/right only) and the
+fan tests measured on it. Those measurements are unchanged. The firmware to flash for the
+vest is [`cam_mic_vest8`](cam_mic_vest8/cam_mic_vest8.ino) v9: six mics on the chest (a row
+of four, plus a pair 60 mm above the inner two) and two on the back. The board's status
+line is `layout vest8 · D1 inner, D3 outer, D4 top, D5 back`. Live 360° direction,
+front/back and elevation are in [`mic_camera_view360.py`](mic_camera_view360.py) and the
+tablet app ([`../docs/app/`](../docs/app/)). A card take is turned into the noise report,
+direction log and transcript by `tools/vest6_process.py`.
+
+The bench rig below is a XIAO ESP32-S3 Sense with four PDM microphones and its camera,
+streaming over one USB cable to a laptop. The laptop:
 
 1. **Locates sounds**: works out which direction each loud sound came from by timing
    when it reaches each microphone.
@@ -507,7 +516,7 @@ speech is. After voice focus the gaps between words are dark and the speech patt
 What the numbers show: the faster the fan, the less the 4-mic beam alone removes (+13 →
 +10 → +7 dB). A faster fan moves more air and its noise reflects off the walls, so it
 arrives from more directions, and four mics can only cancel a few directions at once.
-More mics (the planned 8) are the fix for this.
+The vest's eight mics are the next measurement of that; these fan numbers are still the 4-mic rig.
 
 ### When the noise changes during a recording
 
@@ -528,17 +537,21 @@ correct apart from "crank up the fancy" (fan speed).
 
 | File | What it is |
 |---|---|
-| `cam_mic_stream/` | 4 mics + camera over USB (bench pinout: clock D1) |
+| `cam_mic_vest8/` | **Current vest firmware (v9):** 8 mics (D1 inner, D3 outer, D4 top, D5 back), camera, microSD, haptics on D6/D7, three-press Wi-Fi upload with the radio off the rest of the time |
+| `cam_mic_vest6/` | Chest plate only: 6 mics + camera + SD |
+| `cam_mic_stream/` | 4 mics + camera over USB (bench pinout: clock D1). This is the firmware the sections above describe |
 | `cam_mic_record/` | 4 mics + camera, plus the record button and microSD takes (FreeRTOS tasks) |
 | `cam_mic_record_array4/` | Same, on the vest pinout (clock D0, data D1 + D3) |
-| `cam_mic_record8/` | **Current firmware:** 8 channels on 4 data lines (D1, D3, D4, D5) + camera + SD |
+| `cam_mic_record8/` | 8 channels on 4 data lines (D1, D3, D4, D5) + camera + SD, before the vest plate layout |
 | `eight_mic_stream/` | 8 channels over USB, no camera (bring-up and mic testing) |
-| `mic_camera_view.py` | Camera + sound direction viewer |
-| `mic_caption_view.py` | Everything above + live voice focus + offline captions and transcript |
-| `mic_camera_view360.py` | 360° direction (SRP-PHAT over every mic pair) + camera, for `cam_mic_record8` |
-| `array_5mic_rear_centre.json` | Mic positions for the current 5-mic test array (`--geometry`) |
+| `mic_camera_view.py` | Camera + sound direction viewer for the 4-mic line |
+| `mic_caption_view.py` | That viewer plus live voice focus, offline captions and a transcript |
+| `mic_camera_view360.py` | 360° direction (SRP-PHAT over every mic pair) + camera. Default layout `vest8` |
+| `array_5mic_rear_centre.json` | Mic positions for the 5-mic test geometry (`--geometry`) |
 | `tools/voice_focus.py` | Cleans a saved 4-mic recording down to the voice |
-| `tools/sd_import.py`, `tools/take_viewer.py` | Process microSD takes (directions, voice focus, transcript, MP4) and review them |
+| `tools/vest6_process.py`, `tools/vest6_review.py` | Process a vest take (listening versions, noise report, directions, transcript) and review it |
+| `tools/take_upload_server.py`, `tools/vest_takes_web/` | Server and web page for takes the vest uploads |
+| `tools/sd_import.py`, `tools/take_viewer.py` | Earlier SD import and take viewer |
 | `tools/mic_test_ui.py`, `tools/eight_mic_capture.py` | Live one-mic-at-a-time checker and 8-channel capture |
 | `tools/make_mic_test_wiring.py`, `tools/make_mic_array_wiring.py` | Generate the breadboard wiring diagrams (`mic-test-wiring.*`, `mic-array-6-wiring.*`) |
 | `CAMERA_AND_CAPTIONS.md` | Firmware flow, USB packet format, offline proof |
@@ -559,16 +572,20 @@ correct apart from "crank up the fancy" (fan speed).
 
 ```
 cd esp32s3
-arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3:PSRAM=opi,CDCOnBoot=cdc cam_mic_stream
-arduino-cli upload  --fqbn esp32:esp32:XIAO_ESP32S3:PSRAM=opi,CDCOnBoot=cdc -p <port> cam_mic_stream
+arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3:PSRAM=opi,CDCOnBoot=cdc cam_mic_vest8
+arduino-cli upload  --fqbn esp32:esp32:XIAO_ESP32S3:PSRAM=opi,CDCOnBoot=cdc -p <port> cam_mic_vest8
 ```
 
-**Laptop** (both viewers find the board on their own and set up their Python packages
+The 4-mic bench sketch in the sections above is `cam_mic_stream` with the same FQBN.
+`tools/build_vest8.sh` also builds the vest image the browser updater flashes.
+
+**Laptop** (the viewers find the board on their own and set up their Python packages
 on the first run):
 
 ```
-python3 mic_camera_view.py        # camera + sound direction
-python3 mic_caption_view.py       # + voice focus, subtitles and transcript
+python3 mic_camera_view360.py     # vest: 360° direction + camera (layout vest8)
+python3 mic_camera_view.py        # 4-mic bench: camera + sound direction
+python3 mic_caption_view.py       # 4-mic bench: + voice focus, subtitles and transcript
 python3 mic_caption_view.py --model small.en      # more accurate captions, slower
 ~/.mic-live-view-env/bin/python tools/voice_focus.py mic_takes/<recording>.wav
 ```
@@ -580,22 +597,24 @@ centre**, clap at the right edge of the picture → **Set right edge**.
 
 ## Limits and next steps
 
-**Limits now**
+**Limits of this 4-mic bench**
 
-- Left/right only: no front/back and no height (mics in one line).
-- One talker at a time; voice focus aims at the main voice by itself (aiming it by hand
-  isn't built).
+- Left/right only: no front/back and no height (mics in one line). The vest firmware
+  is past this: `cam_mic_vest8` has a raised pair and a back pair, and
+  `mic_camera_view360.py` uses SRP-PHAT over every mic pair.
+- One talker at a time; voice focus aims at the main voice by itself.
 - Noise from all around (crowds, wind, echoey rooms) is reduced less than noise from
   one direction. Wind needs foam covers on the mics.
 - Captions trail speech by 1–2 s and can get words wrong, especially with distance,
   accents or shouting. This is a prototype, not a certified accessibility device.
 
-**Next steps**
+**Still open on the vest**
 
-- **Four more mics (8 total)** on two more data lines (D4, D5), placed off the current
-  line so the array is 2-D. That gives front/back, and, with mics at different heights,
-  up/down. USB has room for it (8 mics = 256 kB/s).
-- **Better location accuracy:** use every mic pair together (SRP-PHAT: try every
-  direction and pick the one all pairs agree on best) instead of two pairs, measure the
-  exact mic positions, calibrate each mic's delay, and track sources over time so the
-  overlay is steadier.
+- Chest-to-back depth and the raised-pair height are nominal, not measured on the
+  wearer (firmware writes 220 mm and 60 mm; the laptop viewer uses 150 mm for the
+  back depth). Per-mic delay calibration is not done.
+- The tablet app's default preset is the mirrored 4+4 plate (`vest4x4`), which is not
+  the geometry `cam_mic_vest8` reports. The layout menu has to match the plates that
+  are wired.
+- Live audio is still USB. Finished takes can upload over Wi-Fi; battery power and the
+  harness are not done.
