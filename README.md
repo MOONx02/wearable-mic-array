@@ -10,7 +10,7 @@ grown to an 8-mic array around the torso for full 360° direction finding.
 
 ![Live viewer: camera picture, sound direction, captions and transcript](esp32s3/docs/captions_demo.png)
 
-## What I built
+## What Has Been Built
 
 **Firmware (ESP32-S3, Arduino core + ESP-IDF drivers, FreeRTOS)**
 - PDM capture of up to 8 mics on one shared clock and 4 data lines (I2S0), 16 kHz per channel.
