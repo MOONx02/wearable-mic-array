@@ -5,14 +5,31 @@ and the board's camera stream to a laptop, which works out where sounds come fro
 that direction on the live video, pulls the wearer's or a talker's voice out of background
 noise, and writes live captions, all without the internet.
 
-It started as a 2-mic bench rig, then a 4-mic line with a camera. The vest worn now is
-**eight mics** ([`cam_mic_vest8`](esp32s3/cam_mic_vest8/cam_mic_vest8.ino) v9): six on the
-chest plate (a row of four, plus a pair 60 mm above the inner two) and two on the back
-plate. The board records every mic to microSD. Three presses of the record button upload
-finished takes over Wi-Fi, then turn the radio off so it does not click into the mics.
-A tablet in Chrome does 360° direction, voice focus, offline captions and Find mode over USB.
+It started as a 2-mic bench rig, then a 4-mic line, a 6-mic chest plate, and an 8-mic
+6+2 plate. The final vest is a mirrored **4+4**: four PDM mics on the chest and four on
+the back ([`cam_mic_vest8`](esp32s3/cam_mic_vest8/cam_mic_vest8.ino) v9). The firmware
+captures eight channels at 16 kHz and does not itself decide the plate positions; the
+host preset `vest4x4` does. The board records every mic to microSD. Three presses of the
+record button upload finished takes over Wi-Fi, then turn the radio off so it does not
+click into the mics. A tablet in Chrome does 360° direction, voice focus, offline
+captions and Find mode over USB.
 
 ![Live viewer: camera picture, sound direction, captions and transcript](esp32s3/docs/captions_demo.png)
+
+## Vest designs
+
+These are the arrays that were actually built or kept as a preset. Pick the name in the tablet's Layout menu, or pass it to `mic_camera_view360.py --layout`. Positive x is the wearer's left, y is forward, z is up.
+
+| Design | Preset | Arrangement | Where it stands |
+|---|---|---|---|
+| 2-mic bench | — | One pair. Left/right only. | First rig. `two_mic_stream/`. |
+| 4-mic line | `front4` | Straight line plus the camera. The fan tests below are this rig. | Bench, not worn. `cam_mic_stream/`. |
+| 5-mic | `rear5` | Four in front, one at the rear centre. | App preset only. Not a worn vest. |
+| 6-mic chest | `vest6` | Row of four (inner ±22.9 mm, outer ±68.6 mm) and a pair 60 mm above the inner two. Elevation, no front/back. | Built and worn. `cam_mic_vest6/`. |
+| 6+2 | `vest8` | The 6-mic chest plate, plus one back pair level with the row. | Built, then replaced. The 30 Nov 2026 firmware image still reports this name. |
+| **4+4** | **`vest4x4`** | Matching chest and back plates. Each plate has an upper pair (±22.9 mm, 100 mm rise) and a lower pair (±68.6 mm). The preset uses 150 mm chest-to-back. | **Final vest.** D1 front upper (ch 0–1), D3 front lower (ch 2–3), D4 rear upper (ch 4–5), D5 rear lower (ch 6–7). |
+
+A breadboard variant, preset `six`, is four front mics plus two back mics on `cam_mic_record8`. It is not a vest plate. Shoulder, neck, and side placements were simulated on the Illinois on-body measurements and were not the plates that got built. The simulation that chose 4+4 is in the results below: mean direction error 40° (6 front) → 15° (6+2) → 6° (4+4).
 
 ## What Has Been Built
 
@@ -51,6 +68,18 @@ browser version. See [`hud/`](hud/).
 
 ## Results so far
 
+Final 4+4 vest, from the December 2026 project report. Voice-to-background is versus one raw mic, 300–3400 Hz. These are the reported conditions, not a general accuracy guarantee.
+
+| Measurement | Result |
+|---|---|
+| Median voice focus, 9 recordings with at least 2.5 s of quiet | **+19.4 dB** |
+| Median single mic + noise filter, same recordings | **+15.3 dB** |
+| Best recording, T0081, combined voice focus | **+26.6 dB** (MVDR beam alone +9.3 dB; single mic + filter +18.0 dB; 0 lost frames) |
+| Live direction, 16 Nov 2026 | **11/11** phone chirps graded correct, 6 in front and 5 behind, no front/back mix-ups |
+| On-body simulation, mean direction error | 40° (6 front) → 15° (6+2) → **6° (4+4)**; within 15°: 38% → 80% → **93%**; front/back mix-ups: 50% → 22% → **4.5%** |
+
+Earlier 4-mic bench, kept so those numbers stay attached to that rig:
+
 | Measurement | Result |
 |---|---|
 | Voice focus against a fan (levels 2–4) | voice-to-background up by **+20 to +34 dB** |
@@ -58,22 +87,14 @@ browser version. See [`hud/`](hud/).
 | Camera while streaming 4 mics | 10 fps at 320×240, 0 mic packets lost |
 | 8-channel firmware + camera over USB | about 305 kB/s, about 10 fps, 0 drops |
 | Captions (Whisper `base.en`, Apple M2) | 13.8 s of audio in 0.6 s; captions 1–2 s behind speech |
-| 360° direction, simulated 5-mic array | worst error 1°, front/back separated |
 
-Details, method and before/after spectrograms: [`esp32s3/README.md`](esp32s3/README.md#measured-results).
+Method and before/after spectrograms for the bench tests: [`esp32s3/README.md`](esp32s3/README.md#measured-results).
 
-## Where the project is
+## Still open
 
-- [x] **2-mic bench rig**: left/right direction from one mic pair.
-- [x] **4 mics + camera**: direction overlay on video, voice focus, live captions. The fan-test numbers above are from this rig.
-- [x] **Recording**: button-triggered microSD takes and the laptop processing pipeline (`tools/sd_import.py`, `tools/vest6_process.py`, `tools/vest6_review.py`).
-- [x] **6-mic chest plate** (`cam_mic_vest6`): a row of four plus a pair 60 mm up, so the array has elevation as well as azimuth.
-- [x] **8-mic vest** (`cam_mic_vest8` v9). The board's status line is `layout vest8 · D1 inner, D3 outer, D4 top, D5 back`. Positions stored on the card put the back pair 220 mm behind the chest row. Rear angles drive four haptic taps on the matching side (D6 left, D7 right).
-- [x] **Tablet app** ([live](https://moonx02.github.io/wearable-mic-array/app/)): 360° view, voice focus, offline captions, Find mode, haptics, calibrate, a direction test, and cloud upload of finished takes. Guide: [`docs/FIND_MODE.md`](docs/FIND_MODE.md).
-- [x] **Web review** of an uploaded take: camera, subtitles under the frame, and the noise report (`esp32s3/tools/vest_takes_web/`).
-- [ ] **Worn geometry is still nominal.** The laptop viewer uses a 150 mm chest-to-back depth; the firmware writes 220 mm; the tablet's 4+4 preset uses a 100 mm rise. Those need a measurement on the wearer, plus per-mic delay calibration.
-- [ ] **Layout menu has to match the plates.** The tablet app also has a mirrored 4+4 preset (`vest4x4`: four mics on the chest, four on the back, 100 mm rise) and opens on that preset. The firmware still reports `layout vest8` (D1 is the chest inner pair, not a back pair). The page will not switch a saved 4+4 choice when the board says vest8. Pick the layout that matches the plates that are wired.
-- [ ] **Untethered live use.** Upload of a finished take works. Live audio is still the USB cable. Battery, harness and the HUD on real recordings are not done.
+- The 150 mm chest-to-back depth and the 100 mm rise are the `vest4x4` preset, not a measurement on the wearer. Per-mic gain is not calibrated.
+- The firmware image and the sketch both still report `layout vest8`. That name is the older 6+2 plate. For the final plates, choose `vest4x4` in the tablet or the laptop viewer. The tablet keeps that choice when the board says vest8.
+- Live audio is still the USB cable. Finished takes can upload over Wi-Fi. Battery, harness, and the HUD on real recordings are not done.
 
 ## Repository layout
 
@@ -114,7 +135,8 @@ Laptop (Python 3 with numpy, pyserial and PySide6):
 
 ```bash
 cd esp32s3
-python3 mic_camera_view360.py                 # 360° direction + camera, layout vest8
+python3 mic_camera_view360.py                 # 360° direction + camera, layout vest4x4
+python3 mic_camera_view360.py --layout vest8  # older 6-on-the-chest + back pair
 python3 mic_camera_view360.py --layout vest6  # chest plate only
 python3 mic_camera_view360.py --demo          # no board needed
 python3 mic_caption_view.py                   # 4-mic bench: voice focus + captions
